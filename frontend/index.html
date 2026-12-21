@@ -1,0 +1,1889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>OrderFlow — AI Fulfilment</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  /* Dark surfaces */
+  --bg:#0E1016; --surface:#12151C; --surface2:#181B23;
+  --border:#1E222C; --border2:#2A303D;
+
+  /* Text */
+  --text:#E8EAF0; --text2:#9AA1AE; --text3:#5A6170;
+
+  /* Accents */
+  --indigo:#6366F1; --indigo-dim:#232056; --indigo-lt:#A5B4FC;
+  --green:#22C55E; --green-dim:#14261A; --green-lt:#86EFAC;
+  --red:#EF4444; --red-dim:#2A1212; --red-lt:#FCA5A5;
+  --amber:#F59E0B; --amber-dim:#2A1E0A; --amber-lt:#FCD34D;
+
+  --r:12px; --rs:8px;
+  --mono:'JetBrains Mono',monospace;
+}
+
+body{
+  font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+  background:var(--bg);color:var(--text);min-height:100vh;
+  line-height:1.5;font-size:14px;
+}
+
+/* ── Screens ─────────────────────────── */
+.screen{display:none;min-height:100vh}
+.screen.active{display:block}
+
+/* ── Nav / Header ────────────────────── */
+header{
+  background:var(--bg);border-bottom:1px solid var(--border);
+  padding:0 32px;height:56px;display:flex;align-items:center;
+  justify-content:space-between;position:sticky;top:0;z-index:50;
+  gap:16px;
+}
+.brand-row{display:flex;align-items:center;gap:10px}
+.brand-icon{
+  width:28px;height:28px;border-radius:8px;background:var(--indigo);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.brand-icon svg{display:block}
+.brand-name{font-size:16px;font-weight:700;letter-spacing:-.01em}
+.brand-sep{color:var(--border2);font-size:18px;font-weight:300}
+.brand-sub{font-size:13px;color:var(--text2);font-weight:500}
+.model-pill{
+  font-size:11px;padding:3px 10px;border-radius:20px;font-weight:600;
+  background:var(--indigo-dim);color:var(--indigo-lt);
+  border:1px solid rgba(99,102,241,.25);letter-spacing:.02em;
+  font-family:var(--mono);
+}
+
+/* ── Buttons ─────────────────────────── */
+.btn{
+  display:inline-flex;align-items:center;gap:6px;padding:8px 16px;
+  border-radius:var(--rs);border:1px solid transparent;cursor:pointer;
+  font-size:13px;font-weight:600;font-family:inherit;transition:all .15s;
+  white-space:nowrap;
+}
+.btn:active{transform:scale(.97)}
+.btn-primary{
+  background:var(--indigo);color:#fff;border-color:var(--indigo);
+  box-shadow:0 1px 3px rgba(99,102,241,.3);
+}
+.btn-primary:hover{background:#4F46E5}
+.btn-ghost{
+  background:transparent;color:var(--text2);border-color:var(--border);
+}
+.btn-ghost:hover{background:var(--surface);color:var(--text);border-color:var(--border2)}
+.btn-sm{padding:5px 12px;font-size:12px}
+
+/* ── Divider ─────────────────────────── */
+.divider{height:1px;background:var(--border);margin:16px 0}
+
+/* ════════════════════════════════════════
+   SCREEN 1 — PRODUCTS
+════════════════════════════════════════ */
+.pg-wrap{max-width:1200px;margin:0 auto;padding:40px 32px}
+.pg-head{margin-bottom:32px}
+.pg-title{font-size:24px;font-weight:700;letter-spacing:-.3px}
+.pg-sub{color:var(--text2);margin-top:6px;font-size:13px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+
+.p-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:20px 16px;cursor:pointer;
+  transition:all .2s;text-align:center;
+}
+.p-card:hover{
+  border-color:rgba(99,102,241,.5);
+  background:var(--surface2);
+  transform:translateY(-2px);
+  box-shadow:0 8px 24px rgba(0,0,0,.4);
+}
+.p-avatar{
+  width:60px;height:60px;border-radius:14px;font-size:26px;
+  display:flex;align-items:center;justify-content:center;margin:0 auto 14px;
+}
+.p-brand{
+  font-size:10px;font-weight:600;text-transform:uppercase;
+  letter-spacing:.8px;color:var(--text3);margin-bottom:4px;
+}
+.p-name{
+  font-size:13px;font-weight:600;line-height:1.3;min-height:36px;
+  display:flex;align-items:center;justify-content:center;margin-bottom:6px;
+}
+.p-price{font-size:17px;font-weight:700;color:var(--indigo-lt);margin-bottom:4px}
+.p-cat{font-size:11px;color:var(--text3);margin-bottom:14px}
+.p-btn{
+  width:100%;padding:7px;background:var(--indigo-dim);color:var(--indigo-lt);
+  border:1px solid rgba(99,102,241,.3);border-radius:var(--rs);
+  font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;
+}
+.p-btn:hover{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+
+/* ════════════════════════════════════════
+   SCREEN 2 — CHECKOUT
+════════════════════════════════════════ */
+.co-page{max-width:1080px;margin:0 auto;padding:32px 32px 48px}
+
+/* Progress steps */
+.co-steps{
+  display:flex;align-items:center;gap:0;margin-bottom:32px;
+}
+.co-step{
+  display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;
+  color:var(--text3);
+}
+.co-step.active{color:var(--indigo-lt)}
+.co-step.done{color:var(--green-lt)}
+.co-step-num{
+  width:24px;height:24px;border-radius:50%;border:1.5px solid var(--border);
+  display:flex;align-items:center;justify-content:center;font-size:11px;
+  font-weight:700;flex-shrink:0;background:var(--surface);
+}
+.co-step.active .co-step-num{
+  border-color:var(--indigo);background:var(--indigo-dim);color:var(--indigo-lt);
+}
+.co-step.done .co-step-num{
+  border-color:var(--green);background:var(--green-dim);color:var(--green-lt);
+}
+.co-step-line{
+  flex:1;height:1px;background:var(--border);margin:0 10px;min-width:24px;max-width:48px;
+}
+
+/* Two-column layout: form left, summary right */
+.co-cols{
+  display:grid;grid-template-columns:1fr 320px;gap:24px;align-items:start;
+}
+@media(max-width:760px){.co-cols{grid-template-columns:1fr}}
+
+/* Form card */
+.co-form-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);overflow:hidden;
+}
+.co-form-body{padding:28px 28px 0}
+
+.form-section{
+  display:flex;align-items:center;gap:8px;
+  font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;
+  color:var(--text3);margin:24px 0 14px;
+}
+.form-section:first-child{margin-top:0}
+.form-section-icon{
+  width:20px;height:20px;border-radius:6px;background:var(--surface2);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-row3{display:grid;grid-template-columns:1fr 1fr 90px;gap:12px}
+.fg{margin-bottom:14px}
+.fg label{display:block;font-size:11px;font-weight:600;color:var(--text2);margin-bottom:6px}
+.fg input,.fg select{
+  width:100%;padding:10px 12px;border:1.5px solid var(--border);
+  border-radius:var(--rs);background:var(--surface2);color:var(--text);
+  font-size:13px;font-family:inherit;transition:border-color .15s;outline:none;
+}
+.fg input::placeholder{color:var(--text3)}
+.fg input:focus,.fg select:focus{border-color:var(--indigo)}
+.fg select option{background:var(--surface)}
+
+/* Payment pills */
+.pay-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:4px}
+.pay-opt{
+  padding:10px 8px;border-radius:var(--rs);border:1.5px solid var(--border);
+  cursor:pointer;font-size:12px;font-weight:600;background:var(--surface2);
+  color:var(--text2);transition:all .15s;text-align:center;line-height:1.3;
+}
+.pay-opt.active{
+  border-color:rgba(99,102,241,.5);background:var(--indigo-dim);color:var(--indigo-lt);
+}
+.pay-opt:hover:not(.active){border-color:var(--border2);color:var(--text)}
+.pay-opt-icon{font-size:16px;display:block;margin-bottom:3px}
+
+/* Scenario toggle */
+.sc-wrap{
+  display:grid;grid-template-columns:1fr 1fr;gap:8px;
+}
+.sc-btn{
+  padding:10px 8px;border-radius:var(--rs);border:1.5px solid var(--border);
+  cursor:pointer;font-size:12px;font-weight:600;background:var(--surface2);
+  color:var(--text2);transition:all .15s;text-align:center;line-height:1.3;
+}
+.sc-btn .sc-icon{font-size:15px;display:block;margin-bottom:3px}
+.sc-btn.happy.on{border-color:rgba(34,197,94,.4);background:var(--green-dim);color:var(--green-lt)}
+.sc-btn.fail.on{border-color:rgba(239,68,68,.4);background:var(--red-dim);color:var(--red-lt)}
+.sc-hint{font-size:11px;color:var(--text3);margin-top:8px;line-height:1.5}
+
+/* Form footer */
+.co-form-footer{
+  padding:16px 28px;border-top:1px solid var(--border);background:var(--surface2);
+  display:flex;justify-content:space-between;align-items:center;gap:12px;
+  margin-top:24px;
+}
+.co-form-footer .total-hint{font-size:12px;color:var(--text2)}
+.co-form-footer .total-hint strong{color:var(--text);font-size:16px;font-weight:700;margin-left:6px}
+
+/* Summary sidebar */
+.co-summary{display:flex;flex-direction:column;gap:14px}
+
+.co-prod-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:0;overflow:hidden;
+}
+.co-prod-top{
+  padding:20px 20px 16px;text-align:center;
+  border-bottom:1px solid var(--border);
+}
+.co-prod-avatar{
+  width:80px;height:80px;border-radius:18px;font-size:40px;
+  display:flex;align-items:center;justify-content:center;margin:0 auto 14px;
+}
+.co-prod-name{font-size:14px;font-weight:700;line-height:1.3;margin-bottom:6px}
+.co-prod-sku{
+  font-size:10px;color:var(--text3);font-family:var(--mono);
+  background:var(--surface2);border:1px solid var(--border);
+  display:inline-block;padding:2px 8px;border-radius:4px;margin-bottom:12px;
+}
+.co-price-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 20px;
+}
+.co-price-label{font-size:12px;color:var(--text2);font-weight:500}
+.co-prod-price{font-size:22px;font-weight:700;color:var(--indigo-lt);letter-spacing:-.02em}
+
+.co-ai-badge{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:16px 20px;
+  display:flex;gap:12px;align-items:flex-start;
+}
+.co-ai-icon{
+  width:32px;height:32px;border-radius:8px;background:var(--indigo-dim);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  color:var(--indigo-lt);font-size:14px;
+}
+.co-ai-label{font-size:10px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.06em;color:var(--indigo-lt);margin-bottom:4px;}
+.co-ai-text{font-size:12px;color:var(--text2);line-height:1.6}
+
+/* ════════════════════════════════════════
+   SCREEN 3 — ORDER FLOW
+════════════════════════════════════════ */
+.ord-wrap{max-width:1200px;margin:0 auto;padding:32px}
+
+/* ── Stats row ───────────────────────── */
+.ord-top{
+  display:flex;justify-content:space-between;align-items:flex-end;
+  gap:20px;flex-wrap:wrap;margin-bottom:24px;
+}
+.ord-id-block{display:flex;flex-direction:column;gap:8px}
+.ord-id-label{
+  font-size:10px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.08em;color:var(--text3);
+}
+.ord-id-val{
+  font-family:var(--mono);font-size:22px;font-weight:600;
+  letter-spacing:-.01em;display:flex;align-items:center;gap:10px;
+}
+.ord-status-badge{
+  font-size:11px;padding:3px 10px;border-radius:20px;font-weight:600;
+  font-family:inherit;
+}
+.ord-status-badge.proc{background:var(--indigo-dim);color:var(--indigo-lt);
+  animation:badge-pulse 1.4s infinite}
+.ord-status-badge.ok{background:var(--green-dim);color:var(--green-lt)}
+.ord-status-badge.fail{background:var(--red-dim);color:var(--red-lt)}
+@keyframes badge-pulse{0%,100%{opacity:1}50%{opacity:.5}}
+
+.ord-total{text-align:right}
+.ord-total-label{
+  font-size:11px;color:var(--text2);font-weight:500;
+  text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px;
+}
+.ord-total-val{font-size:28px;font-weight:600;letter-spacing:-.02em}
+
+/* Stats grid */
+.stats-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:14px;margin-bottom:24px;
+}
+.stat-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:16px 20px;
+  display:flex;flex-direction:column;gap:4px;
+}
+.stat-label{font-size:12px;color:var(--text2)}
+.stat-val{font-size:22px;font-weight:600;letter-spacing:-.02em;color:var(--text)}
+.stat-sub{font-size:12px;color:var(--text3)}
+.stat-bar{height:3px;border-radius:3px;background:var(--border);margin-top:8px;overflow:hidden}
+.stat-bar-fill{height:100%;border-radius:3px;background:var(--green);transition:width .5s}
+
+/* Main layout */
+.ord-body{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+
+/* Execution trace */
+.trace-panel{
+  flex:999 1 540px;min-width:0;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:24px 28px;
+  display:flex;flex-direction:column;gap:16px;
+}
+.trace-header{
+  display:flex;justify-content:space-between;align-items:flex-start;
+  gap:16px;flex-wrap:wrap;
+}
+.trace-title{font-size:16px;font-weight:600;margin-bottom:4px}
+.trace-sub{
+  font-size:12px;color:var(--text3);
+  transition:color .2s;min-height:16px;
+}
+.trace-sub.live{color:var(--indigo-lt)}
+.trace-sub.ok{color:var(--green-lt)}
+.trace-sub.fail{color:var(--red-lt)}
+
+/* Global elapsed + step counter */
+.trace-meta-row{
+  display:flex;align-items:center;gap:8px;margin-top:4px;
+}
+.trace-elapsed{
+  font-family:var(--mono);font-size:10px;color:var(--text3);
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:4px;padding:2px 7px;letter-spacing:.04em;
+  display:none;
+}
+.trace-elapsed.live{display:inline-block;color:var(--indigo-lt);border-color:rgba(99,102,241,.25)}
+.trace-stepcount{
+  font-size:10px;font-weight:600;color:var(--text3);
+  display:none;
+}
+.trace-stepcount.live{display:inline-block}
+
+/* Progress dots */
+.trace-dots{
+  display:none;flex-direction:row;align-items:center;gap:0;
+  padding:20px 0 8px;
+}
+.trace-dots.live{display:flex}
+.tdot-wrap{display:flex;align-items:center;flex:1}
+.tdot-time{
+  font-family:var(--mono);font-size:9px;color:var(--text3);
+  min-width:26px;text-align:right;margin-right:3px;flex-shrink:0;
+  transition:color .3s;letter-spacing:.02em;
+}
+.tdot-time.live{color:var(--indigo-lt)}
+.tdot-time.done{color:var(--green-lt)}
+.tdot{
+  width:28px;height:28px;border-radius:50%;border:2px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;color:var(--text3);
+  transition:all .3s;flex-shrink:0;position:relative;
+  font-family:var(--mono);
+}
+.tdot-line{flex:1;height:2px;background:var(--border2);transition:background .4s;min-width:8px}
+.tdot-label{
+  position:absolute;top:34px;left:50%;transform:translateX(-50%);
+  font-size:9px;white-space:nowrap;color:var(--text3);font-weight:500;
+  letter-spacing:.02em;
+}
+.tdot.queued{border-style:dashed}
+.tdot.next{
+  border-color:rgba(99,102,241,.45);color:var(--indigo-lt);
+  background:rgba(99,102,241,.08);border-style:solid;
+}
+.tdot.running{
+  border-color:var(--indigo);color:var(--indigo-lt);
+  background:var(--indigo-dim);
+  box-shadow:0 0 0 4px rgba(99,102,241,.12);
+  animation:dot-pulse 1.4s infinite;
+}
+.tdot.success{
+  border-color:var(--green);color:var(--green-lt);
+  background:var(--green-dim);
+}
+.tdot-line.success{background:var(--green)}
+.tdot-line.next{background:rgba(99,102,241,.25)}
+.tdot-line.running{background:var(--indigo);opacity:.4}
+@keyframes dot-pulse{
+  0%,100%{box-shadow:0 0 0 4px rgba(99,102,241,.12)}
+  50%{box-shadow:0 0 0 7px rgba(99,102,241,.18)}
+}
+
+/* Live step timer inside a running item */
+.step-timer{
+  font-family:var(--mono);font-size:10px;
+  color:var(--indigo-lt);opacity:.8;margin-left:auto;flex-shrink:0;
+}
+
+/* Step duration badge on success */
+.step-duration{
+  font-family:var(--mono);font-size:10px;color:var(--text3);margin-left:auto;
+}
+
+/* Tool call list */
+.trace-list{list-style:none;display:flex;flex-direction:column;gap:0}
+
+.tool-item{
+  display:flex;gap:16px;padding:16px 0;
+  border-bottom:1px solid var(--border);
+  animation:fadeUp .3s ease both;
+}
+.tool-item:last-child{border-bottom:none;padding-bottom:0}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+.tool-left{display:flex;flex-direction:column;align-items:center;width:36px;flex-shrink:0}
+.tool-num{
+  width:36px;height:36px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;flex-shrink:0;border:1.5px solid transparent;
+  transition:all .3s;
+}
+.tool-line{width:1px;flex:1;min-height:12px;background:var(--border);margin:4px 0}
+.tool-item:last-child .tool-line{display:none}
+
+.tool-body{flex:1;min-width:0}
+.tool-top{display:flex;align-items:center;gap:10px;margin-bottom:4px;flex-wrap:wrap}
+.tool-name{font-size:14px;font-weight:600}
+.tool-badge{
+  font-size:10px;padding:2px 8px;border-radius:20px;
+  font-weight:600;letter-spacing:.03em;
+}
+.tool-ai-tag{
+  font-size:10px;color:var(--indigo-lt);font-weight:600;
+  letter-spacing:.04em;text-transform:uppercase;
+  display:flex;align-items:center;gap:4px;
+}
+.tool-desc{font-size:12px;color:var(--text2);margin-bottom:4px}
+.tool-args{
+  font-family:var(--mono);font-size:11px;color:var(--text3);
+  margin-top:3px;line-height:1.6;
+}
+.tool-result{
+  font-family:var(--mono);font-size:12px;margin-top:5px;line-height:1.5;
+}
+
+/* ── Status variants ─────────────────────────────────── */
+
+/* UP NEXT — slightly visible, indigo tint */
+.tool-item.next{opacity:.7}
+.tool-item.next .tool-num{
+  background:rgba(99,102,241,.1);color:var(--indigo-lt);
+  border-color:rgba(99,102,241,.4);border-style:solid;font-size:12px;
+}
+.tool-item.next .tool-name{color:var(--text);font-weight:600}
+.tool-item.next .tool-badge{
+  background:var(--indigo-dim);color:var(--indigo-lt);
+  border:1px solid rgba(99,102,241,.3);
+}
+.tool-item.next .tool-line{
+  background:none;
+  background-image:repeating-linear-gradient(to bottom,rgba(99,102,241,.3) 0,rgba(99,102,241,.3) 4px,transparent 4px,transparent 9px);
+}
+
+/* PENDING — clearly inactive: dim, dashed connector */
+.tool-item.muted{opacity:.28}
+.tool-item.muted .tool-num{
+  background:transparent;color:var(--text3);
+  border:1.5px dashed var(--border2);font-size:12px;
+}
+.tool-item.muted .tool-name{color:var(--text3);font-weight:500}
+.tool-item.muted .tool-badge{background:transparent;color:var(--text3);border:1px solid var(--border)}
+.tool-item.muted .tool-line{
+  background:none;
+  background-image:repeating-linear-gradient(to bottom,var(--border2) 0,var(--border2) 4px,transparent 4px,transparent 9px);
+}
+
+/* RUNNING — prominent indigo strip */
+.tool-item.running{
+  background:rgba(99,102,241,.06);
+  border-radius:10px;
+  margin:0 -12px;padding:14px 12px;
+  border-bottom:none;
+  outline:1px solid rgba(99,102,241,.18);
+}
+.tool-item.running .tool-num{
+  background:var(--indigo-dim);color:var(--indigo-lt);
+  border-color:rgba(99,102,241,.4);
+  box-shadow:0 0 0 4px rgba(99,102,241,.1);
+  animation:badge-pulse 1.2s infinite;
+}
+.tool-item.running .tool-line{background:var(--indigo);opacity:.4}
+.tool-item.running + .tool-item{border-top:none}
+
+/* SUCCESS — solid green, clearly done */
+.tool-item.success .tool-num{
+  background:var(--green-dim);color:var(--green-lt);
+  border-color:rgba(34,197,94,.3);
+  font-size:16px;
+}
+.tool-item.success .tool-line{background:var(--green)}
+.tool-item.success .tool-badge{background:var(--green-dim);color:var(--green-lt)}
+.tool-item.success .tool-result{color:var(--green-lt)}
+
+/* FAILED */
+.tool-item.failed .tool-num{background:var(--red-dim);color:var(--red-lt);border-color:rgba(239,68,68,.3)}
+.tool-item.failed .tool-line{background:var(--red)}
+.tool-item.failed .tool-badge{background:var(--red-dim);color:var(--red-lt)}
+.tool-item.failed .tool-result{color:var(--red-lt)}
+
+/* ROLLBACK */
+.tool-item.rollback .tool-num{background:var(--amber-dim);color:var(--amber-lt);border-color:rgba(245,158,11,.3)}
+.tool-item.rollback .tool-line{background:var(--amber)}
+.tool-item.rollback .tool-badge{background:var(--amber-dim);color:var(--amber-lt)}
+.tool-item.rollback .tool-result{color:var(--amber-lt)}
+
+/* AI Summary box */
+.ai-summary{
+  background:var(--indigo-dim);border:1px solid rgba(99,102,241,.25);
+  border-radius:var(--r);padding:16px 20px;display:flex;gap:14px;
+}
+.ai-icon{
+  width:32px;height:32px;border-radius:8px;
+  background:rgba(99,102,241,.2);color:var(--indigo-lt);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  font-size:14px;
+}
+.ai-label{
+  font-size:10px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.06em;color:var(--indigo-lt);margin-bottom:4px;
+}
+.ai-text{font-size:13px;color:#C7D2FE;line-height:1.6}
+
+/* Final banner */
+.final-banner{
+  padding:14px 20px;border-radius:var(--rs);
+  display:flex;align-items:center;gap:12px;
+  animation:fadeUp .4s ease;
+}
+.final-banner.ok{background:var(--green-dim);border:1.5px solid rgba(34,197,94,.3)}
+.final-banner.fail{background:var(--red-dim);border:1.5px solid rgba(239,68,68,.3)}
+.final-icon{font-size:18px;flex-shrink:0}
+.final-title{font-size:14px;font-weight:700}
+.final-title.ok{color:var(--green-lt)}
+.final-title.fail{color:var(--red-lt)}
+.final-sub{font-size:12px;color:var(--text3);margin-top:2px}
+
+/* Order details row inside trace card */
+.ord-details-incard{
+  display:grid;grid-template-columns:repeat(2,1fr);gap:1px;
+  background:var(--border);border:1px solid var(--border);
+  border-radius:var(--rs);overflow:hidden;margin-bottom:4px;
+}
+.odc-cell{
+  background:var(--surface2);padding:10px 14px;
+}
+.odc-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px;font-weight:600}
+.odc-val{font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.odc-val.mono{font-family:var(--mono);font-size:11px;color:var(--indigo-lt)}
+
+/* Right sidebar */
+.ord-sidebar{flex:1 1 240px;display:flex;flex-direction:column;gap:14px}
+
+.info-panel{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:20px 24px;
+}
+.info-title{font-size:14px;font-weight:600;margin-bottom:14px}
+.info-dl{display:grid;grid-template-columns:auto 1fr;column-gap:16px;row-gap:10px}
+.info-dt{font-size:12px;color:var(--text2);display:flex;align-items:flex-start;padding-top:1px}
+.info-dd{
+  margin:0;font-size:13px;font-weight:500;text-align:right;
+  word-break:break-all;color:var(--text);
+}
+.info-dd.mono{font-family:var(--mono);font-size:12px;color:var(--indigo-lt)}
+
+/* Sidebar summary panel */
+.sidebar-summary{
+  background:var(--indigo-dim);border:1px solid rgba(99,102,241,.25);
+  border-radius:var(--r);padding:16px 18px;display:none;gap:12px;flex-direction:column;
+}
+.sidebar-summary.vis{display:flex}
+.ss-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--indigo-lt);display:flex;align-items:center;gap:6px}
+.ss-text{font-size:12px;color:#C7D2FE;line-height:1.6}
+
+/* ── Skeleton ────────────────────────── */
+@keyframes shimmer{
+  0%{background-position:-400px 0}
+  100%{background-position:400px 0}
+}
+.skel{
+  background:linear-gradient(90deg,var(--surface2) 25%,var(--border) 50%,var(--surface2) 75%);
+  background-size:800px 100%;
+  animation:shimmer 1.6s infinite linear;
+  border-radius:4px;
+}
+.tool-item.skeleton{opacity:.6}
+.tool-item.skeleton .tool-num{background:var(--surface2);border-color:var(--border)}
+.skel-name{height:14px;width:120px;display:inline-block}
+.skel-badge{height:12px;width:60px;display:inline-block;border-radius:20px}
+.skel-line1{height:11px;width:180px;display:inline-block;margin-top:6px}
+.skel-line2{height:11px;width:120px;display:inline-block;margin-top:5px}
+
+/* Error */
+.err-box{
+  padding:16px;background:var(--red-dim);border:1px solid rgba(239,68,68,.3);
+  border-radius:var(--rs);color:var(--red-lt);font-size:13px;
+  white-space:pre-wrap;line-height:1.5;
+}
+
+/* ── AI Prompt box (products page) ───────────────────── */
+.prompt-wrap{
+  background:var(--surface);border:1px solid rgba(99,102,241,.25);
+  border-radius:var(--r);padding:24px 28px;margin-bottom:36px;
+  position:relative;overflow:hidden;
+}
+.prompt-wrap::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--indigo),#818CF8,var(--indigo-lt));
+}
+.prompt-header{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.prompt-ai-icon{
+  width:32px;height:32px;border-radius:9px;background:var(--indigo-dim);
+  display:flex;align-items:center;justify-content:center;color:var(--indigo-lt);flex-shrink:0;
+}
+.prompt-title{font-size:15px;font-weight:700}
+.prompt-sub{font-size:12px;color:var(--text2);margin-top:1px}
+.prompt-textarea{
+  width:100%;min-height:100px;padding:12px 14px;
+  border:1.5px solid var(--border);border-radius:var(--rs);
+  background:var(--surface2);color:var(--text);
+  font-size:13px;font-family:inherit;line-height:1.6;
+  resize:vertical;transition:border-color .15s;outline:none;
+}
+.prompt-textarea:focus{border-color:var(--indigo)}
+.prompt-textarea::placeholder{color:var(--text3)}
+.prompt-footer{display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:12px;flex-wrap:wrap}
+.prompt-template{
+  font-size:11px;color:var(--text3);cursor:pointer;
+  display:flex;align-items:center;gap:5px;
+  border:1px solid var(--border);border-radius:var(--rs);
+  padding:5px 10px;background:var(--surface2);transition:all .15s;
+}
+.prompt-template:hover{color:var(--indigo-lt);border-color:rgba(99,102,241,.3)}
+.prompt-status{
+  font-size:12px;color:var(--text2);display:none;align-items:center;gap:6px;
+}
+.prompt-status.vis{display:flex}
+.prompt-status.err{color:var(--red-lt)}
+.prompt-status.ok{color:var(--green-lt)}
+.prompt-divider{
+  display:flex;align-items:center;gap:12px;margin-bottom:28px;
+  color:var(--text3);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
+}
+.prompt-divider::before,.prompt-divider::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ── Floating prompt FAB ──────────────────────── */
+.prompt-fab{
+  position:fixed;bottom:28px;right:28px;
+  display:flex;align-items:center;gap:10px;
+  background:var(--indigo);color:#fff;
+  border:none;cursor:pointer;
+  padding:13px 24px;border-radius:50px;
+  font-size:14px;font-weight:600;font-family:inherit;
+  box-shadow:0 8px 32px rgba(99,102,241,.45),0 2px 8px rgba(0,0,0,.4);
+  transition:transform .2s,box-shadow .2s,background .15s;
+  z-index:200;
+  white-space:nowrap;
+}
+.prompt-fab:hover{
+  background:#4F46E5;
+  transform:translateY(-2px);
+  box-shadow:0 12px 40px rgba(99,102,241,.55),0 4px 12px rgba(0,0,0,.4);
+}
+.prompt-fab .fab-pulse{
+  width:8px;height:8px;border-radius:50%;background:#A5B4FC;
+  animation:fabPulse 1.8s ease-in-out infinite;
+}
+@keyframes fabPulse{0%,100%{opacity:.4;transform:scale(.85)}50%{opacity:1;transform:scale(1)}}
+
+/* ── Prompt overlay ───────────────────────────── */
+.prompt-overlay{
+  position:fixed;inset:0;z-index:300;
+  display:flex;flex-direction:column;justify-content:flex-end;
+  pointer-events:none;
+  opacity:0;
+}
+.prompt-overlay.open{pointer-events:all;opacity:1}
+
+.po-backdrop{
+  position:absolute;inset:0;
+  background:rgba(7,9,14,.72);
+  backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:blur(6px);
+  opacity:0;transition:opacity .3s ease;
+}
+.prompt-overlay.open .po-backdrop{opacity:1}
+
+.po-sheet{
+  position:relative;z-index:1;
+  background:var(--surface);
+  border-radius:24px 24px 0 0;
+  border:1px solid var(--border2);
+  border-bottom:none;
+  padding:28px 32px 36px;
+  transform:translateY(100%);
+  transition:transform .35s cubic-bezier(.32,1,.55,1);
+  max-width:720px;width:100%;margin:0 auto;
+}
+.prompt-overlay.open .po-sheet{transform:translateY(0)}
+
+.po-drag{
+  width:40px;height:4px;border-radius:2px;
+  background:var(--border2);margin:0 auto 24px;
+}
+.po-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.po-title-row{display:flex;align-items:center;gap:10px}
+.po-ai-icon{
+  width:36px;height:36px;border-radius:10px;
+  background:var(--indigo-dim);border:1px solid rgba(99,102,241,.3);
+  display:flex;align-items:center;justify-content:center;color:var(--indigo-lt);flex-shrink:0;
+}
+.po-title{font-size:16px;font-weight:700}
+.po-sub{font-size:12px;color:var(--text2);margin-top:2px}
+.po-close{
+  width:32px;height:32px;border-radius:8px;border:1px solid var(--border2);
+  background:var(--surface2);color:var(--text2);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:all .15s;flex-shrink:0;
+}
+.po-close:hover{color:var(--text);border-color:var(--border);}
+.po-textarea{
+  width:100%;min-height:110px;padding:14px 16px;
+  border:1.5px solid var(--border);border-radius:var(--rs);
+  background:var(--surface2);color:var(--text);
+  font-size:14px;font-family:inherit;line-height:1.65;
+  resize:none;transition:border-color .15s;outline:none;
+}
+.po-textarea:focus{border-color:var(--indigo)}
+.po-textarea::placeholder{color:var(--text3)}
+.po-footer{display:flex;align-items:center;justify-content:space-between;margin-top:14px;gap:12px;flex-wrap:wrap}
+.po-status{font-size:12px;color:var(--text2);display:none;align-items:center;gap:6px}
+.po-status.vis{display:flex}
+.po-status.err{color:var(--red-lt)}
+.po-status.ok{color:var(--green-lt)}
+</style>
+</head>
+<body>
+
+<script>window.API_URL = '';</script>
+
+<!-- ══════════════════════════════════════
+     SCREEN 1 — PRODUCTS
+══════════════════════════════════════ -->
+<div id="screen-products" class="screen active">
+  <header>
+    <div class="brand-row">
+      <div class="brand-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H14a4 4 0 0 1 4 4v5.5"/></svg>
+      </div>
+      <span class="brand-name">OrderFlow</span>
+      <span class="brand-sep">/</span>
+      <span class="brand-sub">Products</span>
+    </div>
+    <span class="model-pill">Qwen3 · ReAct Agent</span>
+  </header>
+  <div class="pg-wrap">
+    <div class="pg-head">
+      <div class="pg-title">Select a Product</div>
+      <div class="pg-sub">Browse products below, or describe your order in plain English and let AI handle the rest</div>
+    </div>
+
+    <div class="prompt-divider">browse products</div>
+    <div class="grid" id="product-grid"></div>
+  </div>
+
+  <!-- Floating prompt FAB -->
+  <button class="prompt-fab" id="prompt-fab" onclick="openPromptOverlay()">
+    <div class="fab-pulse"></div>
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></svg>
+    Order with AI
+  </button>
+
+  <!-- Prompt overlay (bottom sheet) -->
+  <div class="prompt-overlay" id="prompt-overlay">
+    <div class="po-backdrop" onclick="closePromptOverlay()"></div>
+    <div class="po-sheet">
+      <div class="po-drag"></div>
+      <div class="po-header">
+        <div class="po-title-row">
+          <div class="po-ai-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></svg>
+          </div>
+          <div>
+            <div class="po-title">Order with AI</div>
+            <div class="po-sub">Describe your order — Qwen3 extracts details and places it</div>
+          </div>
+        </div>
+        <button class="po-close" onclick="closePromptOverlay()" aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <textarea id="po-prompt" class="po-textarea"
+        placeholder="e.g. Order 1 Apple AirPods Pro 2 for Azharuddin Mallick, email azhar@yopmail.com, phone 7076404076, address Mandir Para Tarakeswar Hooghly 712410, pay by UPI"></textarea>
+      <div class="po-footer">
+        <div style="display:flex;align-items:center;gap:10px">
+          <button class="prompt-template" onclick="fillOverlayTemplate()">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2h-2"/></svg>
+            Use template
+          </button>
+          <span class="po-status" id="po-status"></span>
+        </div>
+        <button class="btn btn-primary" onclick="parseAndOrderOverlay()" id="po-btn">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
+          Process Order
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     SCREEN 2 — CHECKOUT
+══════════════════════════════════════ -->
+<div id="screen-checkout" class="screen">
+  <header>
+    <div class="brand-row">
+      <div class="brand-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H14a4 4 0 0 1 4 4v5.5"/></svg>
+      </div>
+      <span class="brand-name">OrderFlow</span>
+      <span class="brand-sep">/</span>
+      <span class="brand-sub">Checkout</span>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="go('products')">← Back to products</button>
+  </header>
+
+  <div class="co-page">
+    <!-- Progress steps -->
+    <div class="co-steps">
+      <div class="co-step done">
+        <div class="co-step-num">✓</div>
+        <span>Product</span>
+      </div>
+      <div class="co-step-line"></div>
+      <div class="co-step active">
+        <div class="co-step-num">2</div>
+        <span>Checkout</span>
+      </div>
+      <div class="co-step-line"></div>
+      <div class="co-step">
+        <div class="co-step-num">3</div>
+        <span>Processing</span>
+      </div>
+    </div>
+
+    <div class="co-cols">
+      <!-- Form -->
+      <div class="co-form-card">
+        <div class="co-form-body">
+
+          <!-- Customer -->
+          <div class="form-section">
+            <div class="form-section-icon">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+            </div>
+            Customer Details
+          </div>
+          <div class="form-row">
+            <div class="fg"><label>Full Name *</label>
+              <input id="f-name" placeholder="Rahul Sharma" value="Rahul Sharma" /></div>
+            <div class="fg"><label>Phone *</label>
+              <input id="f-phone" placeholder="+91 9876543210" value="+91 9876543210" /></div>
+          </div>
+          <div class="fg"><label>Email *</label>
+            <input id="f-email" type="email" placeholder="rahul@example.com" value="rahul@example.com" /></div>
+
+          <!-- Address -->
+          <div class="form-section">
+            <div class="form-section-icon">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.3 7 13 7 13s7-7.7 7-13c0-3.9-3.1-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
+            </div>
+            Delivery Address
+          </div>
+          <div class="fg"><label>Address Line *</label>
+            <input id="f-addr" placeholder="12, MG Road, Koramangala" value="12, MG Road, Koramangala" /></div>
+          <div class="form-row3">
+            <div class="fg"><label>City *</label>
+              <input id="f-city" placeholder="Bengaluru" value="Bengaluru" /></div>
+            <div class="fg"><label>State *</label>
+              <input id="f-state" placeholder="Karnataka" value="Karnataka" /></div>
+            <div class="fg"><label>Pincode *</label>
+              <input id="f-pin" placeholder="560001" value="560001" /></div>
+          </div>
+
+          <!-- Payment -->
+          <div class="form-section">
+            <div class="form-section-icon">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+            </div>
+            Payment Method
+          </div>
+          <select id="f-pay" style="display:none">
+            <option value="UPI">UPI</option>
+            <option value="Credit Card" selected>Credit Card</option>
+            <option value="Debit Card">Debit Card</option>
+            <option value="COD">Cash on Delivery</option>
+            <option value="Net Banking">Net Banking</option>
+          </select>
+          <div class="pay-grid" id="pay-grid">
+            <div class="pay-opt active" onclick="pickPay('UPI',this)"><span class="pay-opt-icon">📲</span>UPI</div>
+            <div class="pay-opt" onclick="pickPay('Credit Card',this)"><span class="pay-opt-icon">💳</span>Credit Card</div>
+            <div class="pay-opt" onclick="pickPay('Debit Card',this)"><span class="pay-opt-icon">🏧</span>Debit Card</div>
+            <div class="pay-opt" onclick="pickPay('COD',this)"><span class="pay-opt-icon">💵</span>Cash on Delivery</div>
+            <div class="pay-opt" onclick="pickPay('Net Banking',this)"><span class="pay-opt-icon">🏦</span>Net Banking</div>
+          </div>
+
+          <!-- Demo scenario -->
+          <div class="form-section">
+            <div class="form-section-icon">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2l3.1 6.3L22 9.3l-5 4.9 1.2 6.9L12 18l-6.2 3.1 1.2-6.9-5-4.9 6.9-1z"/></svg>
+            </div>
+            Demo Scenario
+          </div>
+          <div class="sc-wrap">
+            <div id="sc-happy" class="sc-btn happy on" onclick="setSc('happy')">
+              <span class="sc-icon">✓</span>Happy Path
+            </div>
+            <div id="sc-fail" class="sc-btn fail" onclick="setSc('fail')">
+              <span class="sc-icon">✕</span>Force Failure
+            </div>
+          </div>
+          <div class="sc-hint" id="sc-hint">All services succeed (with possible transient retries)</div>
+
+        </div>
+
+        <!-- Footer -->
+        <div class="co-form-footer">
+          <div class="total-hint">Order total<strong id="co-footer-price">₹0</strong></div>
+          <div style="display:flex;gap:10px;align-items:center">
+            <button class="btn btn-ghost btn-sm" onclick="go('products')">Cancel</button>
+            <button class="btn btn-primary" onclick="placeOrder()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+              Place Order
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary sidebar -->
+      <div class="co-summary">
+        <!-- Product card -->
+        <div class="co-prod-card">
+          <div class="co-prod-top">
+            <div class="co-prod-avatar" id="co-avatar">📱</div>
+            <div class="co-prod-name" id="co-name">—</div>
+            <div class="co-prod-sku" id="co-sku">—</div>
+          </div>
+          <div class="co-price-row">
+            <span class="co-price-label">Total to pay</span>
+            <span class="co-prod-price" id="co-price">₹0</span>
+          </div>
+        </div>
+
+        <!-- AI agent badge -->
+        <div class="co-ai-badge">
+          <div class="co-ai-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H14a4 4 0 0 1 4 4v5.5"/></svg>
+          </div>
+          <div>
+            <div class="co-ai-label">AI Fulfilment</div>
+            <div class="co-ai-text">Qwen3 ReAct agent will autonomously call reserve_stock → charge_payment → create_shipment → send_confirmation in sequence, with exponential-backoff retries and automatic compensation on failure.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     SCREEN 3 — ORDER FLOW
+══════════════════════════════════════ -->
+<div id="screen-order" class="screen">
+  <header>
+    <div class="brand-row">
+      <div class="brand-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H14a4 4 0 0 1 4 4v5.5"/></svg>
+      </div>
+      <span class="brand-name">OrderFlow</span>
+      <span class="brand-sep">/</span>
+      <span class="brand-sub" id="hdr-sub">Processing</span>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="go('products')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      New order
+    </button>
+  </header>
+
+  <div class="ord-wrap">
+    <!-- Top: order ID + amount -->
+    <div class="ord-top">
+      <div class="ord-id-block">
+        <div class="ord-id-label">Order ID</div>
+        <div class="ord-id-val">
+          <span id="ord-id" style="font-family:var(--mono)">—</span>
+          <span class="ord-status-badge proc" id="ord-badge">Processing</span>
+        </div>
+      </div>
+      <div class="ord-total">
+        <div class="ord-total-label">Order total</div>
+        <div class="ord-total-val" id="ord-amt">—</div>
+      </div>
+    </div>
+
+
+    <!-- Main body -->
+    <div class="ord-body">
+      <!-- Execution trace -->
+      <section class="trace-panel">
+        <div class="trace-header">
+          <div>
+            <div class="trace-title">Execution Trace</div>
+            <div class="trace-sub" id="trace-sub">Waiting for agent…</div>
+            <div class="trace-meta-row">
+              <span class="trace-elapsed" id="trace-elapsed">0.0s</span>
+              <span class="trace-stepcount" id="trace-stepcount">0 / 4 steps</span>
+            </div>
+          </div>
+          <span class="model-pill">Qwen3 · ReAct</span>
+        </div>
+        <!-- Order details compact row inside trace card -->
+        <div class="ord-details-incard">
+          <div class="odc-cell">
+            <div class="odc-label">Customer</div>
+            <div class="odc-val" id="ord-cust">—</div>
+          </div>
+          <div class="odc-cell">
+            <div class="odc-label">Product</div>
+            <div class="odc-val" id="ord-prod">—</div>
+          </div>
+          <div class="odc-cell">
+            <div class="odc-label">SKU</div>
+            <div class="odc-val mono" id="ord-sku">—</div>
+          </div>
+          <div class="odc-cell">
+            <div class="odc-label">Payment</div>
+            <div class="odc-val" id="ord-pay">—</div>
+          </div>
+        </div>
+        <ol class="trace-list" id="trace-list"></ol>
+      </section>
+
+      <!-- Right sidebar -->
+      <div class="ord-sidebar">
+        <div class="sidebar-summary" id="summary-panel">
+          <div class="ss-label">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
+            Agent Summary
+          </div>
+          <div class="ss-text" id="summary-text"></div>
+        </div>
+        <div class="info-panel" id="refs-panel" style="display:none">
+          <div class="info-title">References</div>
+          <dl class="info-dl" id="refs-dl"></dl>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = window.API_URL || '';
+
+const PRODUCTS = [
+  {id:1, name:'Samsung Galaxy M34',         sku:'SKU-SMG-M34',   price:18999, cat:'Smartphones',  emoji:'📱', brand:'Samsung',   bg:'#1e1b4b'},
+  {id:2, name:'boAt Rockerz 450 Pro',        sku:'SKU-BOT-R450',  price:1499,  cat:'Audio',        emoji:'🎧', brand:'boAt',      bg:'#1e0f3a'},
+  {id:3, name:'Lenovo IdeaPad Slim 3',       sku:'SKU-LEN-IPS3',  price:43990, cat:'Laptops',      emoji:'💻', brand:'Lenovo',    bg:'#0c1e3a'},
+  {id:4, name:'Xiaomi Smart TV 43"',         sku:'SKU-XMI-TV43',  price:26999, cat:'Television',   emoji:'📺', brand:'Xiaomi',    bg:'#0a2a28'},
+  {id:5, name:'Nike Air Max 270',            sku:'SKU-NKE-AM270', price:10795, cat:'Footwear',     emoji:'👟', brand:'Nike',      bg:'#1a2a0a'},
+  {id:6, name:'Apple AirPods Pro 2',         sku:'SKU-APL-APP2',  price:24900, cat:'Audio',        emoji:'🎵', brand:'Apple',     bg:'#1a1a1a'},
+  {id:7, name:'OnePlus Nord CE 3',           sku:'SKU-OPL-NC3',   price:22999, cat:'Smartphones',  emoji:'📲', brand:'OnePlus',   bg:'#2a0a0a'},
+  {id:8, name:'HP LaserJet 107a',            sku:'SKU-HP-LJ107',  price:8999,  cat:'Printers',     emoji:'🖨', brand:'HP',        bg:'#0a2a14'},
+  {id:9, name:'Godrej 7kg Washing Machine',  sku:'SKU-GDJ-WM7',   price:19500, cat:'Appliances',   emoji:'🫧', brand:'Godrej',    bg:'#0a1e2a'},
+  {id:10,name:'Noise ColorFit Pro 4',        sku:'SKU-NSE-CFP4',  price:2999,  cat:'Wearables',    emoji:'⌚', brand:'Noise',     bg:'#0a2a1a'},
+  {id:11,name:'Prestige 3L Pressure Cooker', sku:'SKU-PRG-PC3',   price:1299,  cat:'Kitchen',      emoji:'🍳', brand:'Prestige',  bg:'#2a1a0a'},
+  {id:12,name:'Dell 24" Monitor S2421H',     sku:'SKU-DEL-S242',  price:15499, cat:'Monitors',     emoji:'🖥', brand:'Dell',      bg:'#1a0a2a'},
+  {id:13,name:'Wildcraft 45L Backpack',      sku:'SKU-WLD-BP45',  price:2499,  cat:'Bags',         emoji:'🎒', brand:'Wildcraft', bg:'#1e1a0a'},
+  {id:14,name:'Himalaya Neem Face Wash',     sku:'SKU-HIM-NFW',   price:199,   cat:'Personal Care',emoji:'🧴', brand:'Himalaya',  bg:'#0a2a0a'},
+  {id:15,name:"Levi's 511 Slim Jeans",       sku:'SKU-LEV-511',   price:3499,  cat:'Clothing',     emoji:'👖', brand:"Levi's",    bg:'#1a0a1e'},
+];
+
+const TOOL_META = {
+  reserve_stock:     {
+    icon:'⚡', label:'reserve_stock', title:'Reserve Stock',
+    pending: 'Check inventory and hold stock for this order',
+    doing: 'Checking if the product is in stock and reserving it for your order…',
+    done_ok: 'Product reserved successfully',
+    done_fail: 'Could not reserve stock — insufficient inventory or service error',
+  },
+  charge_payment:    {
+    icon:'💳', label:'charge_payment', title:'Charge Payment',
+    pending: 'Authorise and collect payment from the customer',
+    doing: 'Authorising your payment — contacting the payment gateway…',
+    done_ok: 'Payment charged successfully',
+    done_fail: 'Payment failed — could not complete the transaction',
+  },
+  create_shipment:   {
+    icon:'📦', label:'create_shipment', title:'Create Shipment',
+    pending: 'Book a courier and generate a tracking number',
+    doing: 'Booking a courier and generating a tracking number for delivery…',
+    done_ok: 'Shipment booked — tracking number assigned',
+    done_fail: 'Shipment creation failed',
+  },
+  send_confirmation: {
+    icon:'✉',  label:'send_confirmation', title:'Send Confirmation',
+    pending: 'Email the order confirmation to the customer',
+    doing: 'Sending your order confirmation email…',
+    done_ok: 'Confirmation email sent',
+    done_fail: 'Could not send confirmation email',
+  },
+  compensate_order:  {
+    icon:'↺',  label:'compensate_order', title:'Compensate Order',
+    pending: '',
+    doing: 'Something went wrong — rolling back completed steps (refund + stock release)…',
+    done_ok: 'All completed steps have been reversed',
+    done_fail: 'Compensation attempted',
+  },
+};
+
+const HAPPY_PATH = ['reserve_stock','charge_payment','create_shipment','send_confirmation'];
+
+// Which tool comes next in the happy path
+const NEXT_TOOL = {
+  reserve_stock:    'charge_payment',
+  charge_payment:   'create_shipment',
+  create_shipment:  'send_confirmation',
+};
+
+let skeletonEl = null;
+
+let cur = null, sc = 'happy';
+const stepEls = {};
+let callCount = 0, successCount = 0, pendingSummary = null;
+const refs = {};
+
+// Trace timing
+let traceStart = null, globalTimerInterval = null;
+let stepTimerInterval = null;
+const stepStartTimes = {};
+
+function setTraceSub(msg, cls=''){
+  const el = document.getElementById('trace-sub');
+  el.textContent = msg;
+  el.className = 'trace-sub' + (cls ? ' '+cls : '');
+}
+
+function startGlobalTimer(){
+  traceStart = Date.now();
+  const el = document.getElementById('trace-elapsed');
+  const sc = document.getElementById('trace-stepcount');
+  el.classList.add('live'); sc.classList.add('live');
+  clearInterval(globalTimerInterval);
+  globalTimerInterval = setInterval(()=>{
+    const s = ((Date.now()-traceStart)/1000).toFixed(1);
+    el.textContent = s+'s';
+  }, 100);
+}
+
+function stopGlobalTimer(){
+  clearInterval(globalTimerInterval);
+  globalTimerInterval = null;
+  const s = ((Date.now()-traceStart)/1000).toFixed(1);
+  document.getElementById('trace-elapsed').textContent = s+'s total';
+}
+
+function updateStepCount(done){
+  const n = Math.min(done, 4);
+  document.getElementById('trace-stepcount').textContent = n+' / 4 steps done';
+}
+
+function initDots(){
+  const wrap = document.getElementById('trace-dots');
+  if(!wrap) return;
+  wrap.innerHTML = '';
+  wrap.classList.add('live');
+  HAPPY_PATH.forEach((tool, i)=>{
+    const meta = TOOL_META[tool];
+    const dw = document.createElement('div');
+    dw.className='tdot-wrap';
+    const hasLine = i < HAPPY_PATH.length - 1;
+    dw.innerHTML =
+      `<div class="tdot-time" id="dottime-${tool}">—</div>` +
+      `<div class="tdot queued" id="dot-${tool}">` +
+        `<span>${i+1}</span>` +
+        `<span class="tdot-label">${meta.title.split(' ')[0]}</span>` +
+      `</div>` +
+      (hasLine ? `<div class="tdot-line" id="dotline-${tool}"></div>` : '');
+    wrap.appendChild(dw);
+  });
+}
+
+function setDot(tool, state){
+  const dot = document.getElementById('dot-'+tool);
+  const timeEl = document.getElementById('dottime-'+tool);
+  if(!dot) return;
+  const label = TOOL_META[tool] ? TOOL_META[tool].title.split(' ')[0] : tool;
+  const idx = HAPPY_PATH.indexOf(tool);
+  const curState = dot.className.replace('tdot ','').trim();
+
+  // Never downgrade: success/failed/running are terminal or higher priority than 'next'
+  if(state === 'next' && (curState === 'success' || curState === 'failed' || curState === 'running')) return;
+
+  dot.className = 'tdot '+state;
+
+  if(state === 'success'){
+    dot.innerHTML = `<span>✓</span><span class="tdot-label" style="color:var(--green-lt)">${label}</span>`;
+    // freeze dot time
+    if(timeEl){
+      const ms = Date.now() - (stepStartTimes[tool] || Date.now());
+      timeEl.textContent = (ms/1000).toFixed(1)+'s';
+      timeEl.className = 'tdot-time done';
+    }
+    // green line after this dot
+    const lineAfter = document.getElementById('dotline-'+tool);
+    if(lineAfter) lineAfter.className = 'tdot-line success';
+    // green line leading into this dot (from prev)
+    if(idx > 0){
+      const lineIn = document.getElementById('dotline-'+HAPPY_PATH[idx-1]);
+      if(lineIn) lineIn.className = 'tdot-line success';
+    }
+  } else if(state === 'running'){
+    dot.innerHTML = `<span style="font-size:9px">▶</span><span class="tdot-label" style="color:var(--indigo-lt)">${label}</span>`;
+    if(timeEl){ timeEl.textContent = '0.0s'; timeEl.className = 'tdot-time live'; }
+    // indigo leading line
+    if(idx > 0){
+      const lineIn = document.getElementById('dotline-'+HAPPY_PATH[idx-1]);
+      if(lineIn) lineIn.className = 'tdot-line running';
+    }
+  } else if(state === 'next'){
+    dot.innerHTML = `<span>${idx+1}</span><span class="tdot-label" style="color:var(--indigo-lt)">${label}</span>`;
+    if(timeEl){ timeEl.textContent = '—'; timeEl.className = 'tdot-time'; }
+    const lineAfter = document.getElementById('dotline-'+tool);
+    if(lineAfter) lineAfter.className = 'tdot-line next';
+  } else if(state === 'failed'){
+    dot.innerHTML = `<span>✕</span><span class="tdot-label" style="color:var(--red-lt)">${label}</span>`;
+    if(timeEl){
+      const ms = Date.now() - (stepStartTimes[tool] || Date.now());
+      timeEl.textContent = (ms/1000).toFixed(1)+'s';
+    }
+  } else {
+    // queued — reset
+    dot.innerHTML = `<span>${idx+1}</span><span class="tdot-label">${label}</span>`;
+    if(timeEl){ timeEl.textContent = '—'; timeEl.className = 'tdot-time'; }
+  }
+}
+
+function setStepNext(tool){
+  const li = stepEls[tool];
+  if(!li || li.className.includes('running') || li.className.includes('success')) return;
+  li.className = 'tool-item next';
+  const badge = li.querySelector('.tool-badge');
+  if(badge){ badge.textContent = 'up next'; badge.style.background=''; badge.style.color=''; }
+  const name = li.querySelector('.tool-name');
+  if(name) name.style.color = '';
+}
+
+function startStepTimer(tool, stepEl){
+  stepStartTimes[tool] = Date.now();
+  const dotEl = document.getElementById('dottime-'+tool);
+  clearInterval(stepTimerInterval);
+  stepTimerInterval = setInterval(()=>{
+    const s = ((Date.now()-stepStartTimes[tool])/1000).toFixed(1);
+    if(stepEl && stepEl.isConnected) stepEl.textContent = s+'s';
+    if(dotEl && dotEl.isConnected) dotEl.textContent = s+'s';
+  }, 100);
+}
+
+function stopStepTimer(tool){
+  clearInterval(stepTimerInterval);
+  stepTimerInterval = null;
+  const ms = Date.now() - (stepStartTimes[tool] || Date.now());
+  const duration = (ms/1000).toFixed(1)+'s';
+  // Freeze the dot timer
+  const dotEl = document.getElementById('dottime-'+tool);
+  if(dotEl){ dotEl.textContent = duration; dotEl.className = 'tdot-time done'; }
+  return duration;
+}
+
+function fmt(p){ return '₹'+p.toLocaleString('en-IN') }
+
+// ── Products ─────────────────────────────────────────
+function renderGrid(){
+  document.getElementById('product-grid').innerHTML = PRODUCTS.map(p=>`
+    <div class="p-card" onclick="pick(${p.id})">
+      <div class="p-avatar" style="background:${p.bg}">${p.emoji}</div>
+      <div class="p-brand">${p.brand}</div>
+      <div class="p-name">${p.name}</div>
+      <div class="p-price">${fmt(p.price)}</div>
+      <div class="p-cat">${p.cat}</div>
+      <div class="p-btn">Buy Now</div>
+    </div>`).join('');
+}
+
+// ── AI prompt ────────────────────────────────────────
+const PROMPT_TEMPLATE =
+`Order 1 Apple AirPods Pro 2 for Azharuddin Mallick.
+Email: azhar@yopmail.com | Phone: 7076404076
+Address: Mandir Para, Tarakeswar, Hooghly - 712410, West Bengal
+Payment: UPI`;
+
+function fillTemplate(){
+  document.getElementById('ai-prompt').value = PROMPT_TEMPLATE;
+  document.getElementById('ai-prompt').focus();
+}
+
+function setAiStatus(msg, type=''){
+  const el = document.getElementById('ai-status');
+  el.textContent = msg;
+  el.className = 'prompt-status' + (msg ? ' vis' : '') + (type ? ' '+type : '');
+}
+
+async function parseAndOrder(){
+  const prompt = document.getElementById('ai-prompt').value.trim();
+  if(!prompt){ setAiStatus('Please describe your order first.','err'); return; }
+
+  const btn = document.getElementById('ai-btn');
+  btn.disabled = true;
+  btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg> Parsing…`;
+  setAiStatus('Qwen3 is reading your order…');
+
+  let parsed;
+  try {
+    const r = await fetch(`${API}/api/parse-order`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({prompt})
+    });
+    if(!r.ok){
+      const err = await r.json().catch(()=>({detail:'Server error'}));
+      throw new Error(err.detail || `HTTP ${r.status}`);
+    }
+    parsed = await r.json();
+  } catch(e) {
+    setAiStatus('Error: '+e.message, 'err');
+    btn.disabled=false;
+    btn.innerHTML=`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg> Process Order`;
+    return;
+  }
+
+  // Match product by SKU (LLM gave us an exact SKU)
+  cur = PRODUCTS.find(p=>p.sku===parsed.sku)
+     || PRODUCTS.find(p=>p.name.toLowerCase().includes((parsed.product_name||'').toLowerCase().split(' ')[0]));
+
+  if(!cur){
+    setAiStatus(`Product not found: "${parsed.product_name || parsed.sku}". Try browsing below.`,'err');
+    btn.disabled=false; btn.innerHTML=`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg> Process Order`;
+    return;
+  }
+
+  setAiStatus('Order parsed — filling form…', 'ok');
+
+  // Fill product summary
+  const av = document.getElementById('co-avatar');
+  av.textContent = cur.emoji; av.style.background = cur.bg;
+  document.getElementById('co-name').textContent  = cur.name;
+  document.getElementById('co-sku').textContent   = cur.sku;
+  document.getElementById('co-price').textContent = fmt(cur.price);
+  document.getElementById('co-footer-price').textContent = fmt(cur.price);
+
+  // Fill form fields
+  const set = (id, val) => { const el=document.getElementById(id); if(el&&val) el.value=val; };
+  set('f-name',  parsed.customer_name);
+  set('f-phone', parsed.phone);
+  set('f-email', parsed.email);
+  set('f-addr',  parsed.address);
+  set('f-city',  parsed.city);
+  set('f-state', parsed.state);
+  set('f-pin',   parsed.pincode);
+
+  // Payment
+  const payMap = {'upi':'UPI','credit card':'Credit Card','debit card':'Debit Card','cod':'COD','cash on delivery':'COD','net banking':'Net Banking'};
+  const payKey = (parsed.payment_method||'UPI').toLowerCase();
+  const pay = payMap[payKey] || 'UPI';
+  document.getElementById('f-pay').value = pay;
+  document.querySelectorAll('.pay-opt').forEach(el=>{
+    const label = el.textContent.trim().replace(/\n/g,' ');
+    el.classList.toggle('active', label.toLowerCase().includes(pay.toLowerCase().split(' ')[0]));
+  });
+
+  setSc('happy');
+  btn.disabled=false;
+  btn.innerHTML=`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg> Process Order`;
+
+  // Go straight to checkout so user can review + confirm
+  go('checkout');
+}
+
+function pickPay(val, el){
+  document.getElementById('f-pay').value = val;
+  document.querySelectorAll('.pay-opt').forEach(e=>e.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function pick(id){
+  cur = PRODUCTS.find(p=>p.id===id);
+  if(!cur) return;
+  const av = document.getElementById('co-avatar');
+  av.textContent = cur.emoji;
+  av.style.background = cur.bg;
+  document.getElementById('co-name').textContent  = cur.name;
+  document.getElementById('co-sku').textContent   = cur.sku;
+  document.getElementById('co-price').textContent = fmt(cur.price);
+  document.getElementById('co-footer-price').textContent = fmt(cur.price);
+  // reset payment to UPI
+  document.getElementById('f-pay').value = 'UPI';
+  document.querySelectorAll('.pay-opt').forEach((e,i)=>{e.classList.toggle('active',i===0)});
+  setSc('happy');
+  go('checkout');
+}
+
+function setSc(s){
+  sc = s;
+  document.getElementById('sc-happy').className = 'sc-btn happy'+(s==='happy'?' on':'');
+  document.getElementById('sc-fail').className  = 'sc-btn fail'+(s==='fail'?' on':'');
+  document.getElementById('sc-hint').textContent = s==='happy'
+    ? 'All services succeed (with possible transient retries)'
+    : 'Force a permanent failure — triggers compensation rollback';
+}
+
+function go(name){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  window.scrollTo(0,0);
+  // Show FAB only on products screen
+  const fab = document.getElementById('prompt-fab');
+  if(fab) fab.style.display = (name === 'products') ? '' : 'none';
+}
+
+function openPromptOverlay(){
+  const ov = document.getElementById('prompt-overlay');
+  ov.classList.add('open');
+  document.getElementById('po-prompt').focus();
+  // Escape to close
+  document.addEventListener('keydown', _overlayEsc);
+}
+
+function closePromptOverlay(){
+  const ov = document.getElementById('prompt-overlay');
+  ov.classList.remove('open');
+  document.removeEventListener('keydown', _overlayEsc);
+}
+
+function _overlayEsc(e){ if(e.key==='Escape') closePromptOverlay(); }
+
+function fillOverlayTemplate(){
+  document.getElementById('po-prompt').value = PROMPT_TEMPLATE;
+  document.getElementById('po-prompt').focus();
+}
+
+function setPoStatus(msg, type=''){
+  const el = document.getElementById('po-status');
+  el.textContent = msg;
+  el.className = 'po-status' + (msg ? ' vis' : '') + (type ? ' '+type : '');
+}
+
+async function parseAndOrderOverlay(){
+  const prompt = document.getElementById('po-prompt').value.trim();
+  if(!prompt){ setPoStatus('Please describe your order first.','err'); return; }
+
+  const btn = document.getElementById('po-btn');
+  btn.disabled = true;
+  btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg> Parsing…`;
+  setPoStatus('Qwen3 is reading your order…');
+
+  let parsed;
+  try {
+    const r = await fetch(`${API}/api/parse-order`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({prompt})
+    });
+    if(!r.ok){ const err=await r.json().catch(()=>({detail:'Server error'})); throw new Error(err.detail||`HTTP ${r.status}`); }
+    parsed = await r.json();
+  } catch(e){
+    setPoStatus('Error: '+e.message,'err');
+    btn.disabled=false;
+    btn.innerHTML=`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg> Process Order`;
+    return;
+  }
+
+  cur = PRODUCTS.find(p=>p.sku===parsed.sku)
+     || PRODUCTS.find(p=>p.name.toLowerCase().includes((parsed.product_name||'').toLowerCase().split(' ')[0]));
+
+  if(!cur){
+    setPoStatus(`Product not found: "${parsed.product_name||parsed.sku}"`, 'err');
+    btn.disabled=false;
+    btn.innerHTML=`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg> Process Order`;
+    return;
+  }
+
+  setPoStatus('Parsed — filling checkout…','ok');
+  closePromptOverlay();
+
+  // Re-use the existing fillCheckout logic via the inline parseAndOrder pathway
+  // by injecting parsed into the form directly
+  const av = document.getElementById('co-avatar');
+  av.textContent = cur.emoji; av.style.background = cur.bg;
+  document.getElementById('co-name').textContent  = cur.name;
+  document.getElementById('co-sku').textContent   = cur.sku;
+  document.getElementById('co-price').textContent = fmt(cur.price);
+  document.getElementById('co-footer-price').textContent = fmt(cur.price);
+
+  if(parsed.customer_name) document.getElementById('f-name').value  = parsed.customer_name;
+  if(parsed.email)         document.getElementById('f-email').value = parsed.email;
+  if(parsed.phone)         document.getElementById('f-phone').value = parsed.phone;
+  if(parsed.address)       document.getElementById('f-addr').value  = parsed.address;
+  if(parsed.city)          document.getElementById('f-city').value  = parsed.city;
+  if(parsed.state)         document.getElementById('f-state').value = parsed.state;
+  if(parsed.pincode)       document.getElementById('f-pin').value   = parsed.pincode;
+  if(parsed.payment_method){
+    const sel = document.getElementById('f-pay');
+    const opt = [...sel.options].find(o=>o.value===parsed.payment_method);
+    if(opt) sel.value = parsed.payment_method;
+  }
+
+  go('checkout');
+
+  btn.disabled=false;
+  btn.innerHTML=`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg> Process Order`;
+}
+
+// ── Place order ───────────────────────────────────────
+async function placeOrder(){
+  const v = id=>document.getElementById(id).value.trim();
+  const name=v('f-name'),phone=v('f-phone'),email=v('f-email'),
+        addr=v('f-addr'),city=v('f-city'),state=v('f-state'),
+        pin=v('f-pin'), pay=document.getElementById('f-pay').value;
+  if(!name||!phone||!email||!addr||!city||!pin){
+    alert('Please fill in all required fields'); return;
+  }
+
+  // Reset
+  for(const k in stepEls) delete stepEls[k];
+  for(const k in refs) delete refs[k];
+  for(const k in stepEls) delete stepEls[k];
+  for(const k in stepStartTimes) delete stepStartTimes[k];
+  callCount = 0; successCount = 0; skeletonEl = null; pendingSummary = null;
+  clearInterval(globalTimerInterval); clearInterval(stepTimerInterval);
+  globalTimerInterval = null; stepTimerInterval = null; traceStart = null;
+
+  document.getElementById('ord-id').textContent   = '—';
+  document.getElementById('ord-amt').textContent  = fmt(cur.price);
+  document.getElementById('ord-prod').textContent = cur.name;
+  document.getElementById('ord-sku').textContent  = cur.sku;
+  document.getElementById('ord-pay').textContent  = pay;
+  document.getElementById('ord-cust').textContent = name;
+  document.getElementById('trace-list').innerHTML = '';
+  document.getElementById('refs-panel').style.display = 'none';
+  document.getElementById('refs-dl').innerHTML = '';
+  document.getElementById('summary-panel').classList.remove('vis');
+  document.getElementById('summary-text').textContent = '';
+  document.getElementById('hdr-sub').textContent = 'Processing';
+
+  const badge = document.getElementById('ord-badge');
+  badge.className='ord-status-badge proc'; badge.textContent='Processing';
+  setTraceSub('Waiting for agent to start…');
+  // Reset elapsed counters
+  document.getElementById('trace-elapsed').classList.remove('live');
+  document.getElementById('trace-stepcount').classList.remove('live');
+  updateStepCount(0);
+
+  go('order');
+
+  // Show initial state: 4 steps queued + dots immediately
+  initAllSteps();
+  initDots();
+
+  // POST
+  let orderId;
+  try{
+    const r = await fetch(`${API}/api/orders`,{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        sku:cur.sku, amount:cur.price, payment_method:pay,
+        customer_name:name, phone, address:addr, city, state,
+        pincode:pin, email, force_fail:sc==='fail'
+      })
+    });
+    if(!r.ok) throw new Error(`HTTP ${r.status}`);
+    orderId = (await r.json()).order_id;
+  }catch(e){
+    addErr(`Cannot reach agent server. Make sure server.py is running.\n${e.message}`);
+    return;
+  }
+  document.getElementById('ord-id').textContent = orderId;
+
+  // SSE
+  const es = new EventSource(`${API}/api/orders/${orderId}/stream`);
+  es.onmessage = e=>{
+    const d = JSON.parse(e.data);
+
+    if(d.type==='started'){
+      startGlobalTimer();
+      setTraceSub('Agent started — Qwen3 is reasoning about step 1…', 'live');
+
+    } else if(d.type==='tool_call'){
+      callCount++;
+      const meta = TOOL_META[d.tool] || {};
+      const toolLabel = meta.title || d.tool;
+      // Build a human-readable arg hint
+      const args = d.args || {};
+      let argHint = '';
+      if(args.sku) argHint = ` · ${args.sku}`;
+      else if(args.amount) argHint = ` · ₹${args.amount}`;
+      else if(args.email) argHint = ` · ${args.email}`;
+      else if(args.address) argHint = ` · ${(args.address||'').substring(0,30)}…`;
+      setTraceSub(`→ Calling ${toolLabel}${argHint}`, 'live');
+      setDot(d.tool, 'running');
+      startTool(d.tool, d.args, callCount);
+
+    } else if(d.type==='tool_result'){
+      const meta = TOOL_META[d.tool] || {};
+      const toolLabel = meta.title || d.tool;
+      const isOk = typeof d.result==='string' && d.result.startsWith('SUCCESS');
+      const isComp = d.tool === 'compensate_order';
+      if(isOk){
+        setDot(d.tool, 'success');
+        successCount++;
+        updateStepCount(successCount);
+        const next = NEXT_TOOL[d.tool];
+        if(next){
+          // Immediately mark the next step as "up next" — don't wait for tool_call
+          setDot(next, 'next');
+          setStepNext(next);
+          const nextLabel = (TOOL_META[next]||{}).title || next;
+          setTraceSub(`✓ ${toolLabel} done — Qwen3 selecting next step (${nextLabel})…`, 'live');
+        } else {
+          setTraceSub(`✓ ${toolLabel} complete — finalising order…`, 'live');
+        }
+      } else if(isComp){
+        setTraceSub(`↺ Compensation complete — order rolled back`, 'fail');
+      } else {
+        setTraceSub(`✕ ${toolLabel} failed — Qwen3 triggering compensation…`, 'fail');
+      }
+      finishTool(d.tool, d.result);
+
+    } else if(d.type==='llm_summary'){
+      pendingSummary = d.content;
+
+    } else if(d.type==='error'){
+      addErr(d.message); es.close();
+      stopGlobalTimer();
+      setTraceSub('Error — agent stopped', 'fail');
+
+    } else if(d.type==='done'){
+      es.close();
+      removeSkeleton();
+      stopGlobalTimer();
+      const ok = d.fulfilled;
+      if(pendingSummary && ok) addSummary(pendingSummary);
+      badge.className='ord-status-badge '+(ok?'ok':'fail');
+      badge.textContent = ok ? 'Fulfilled' : 'Dead-Lettered';
+      document.getElementById('hdr-sub').textContent = ok ? 'Fulfilled' : 'Dead-Lettered';
+      setTraceSub(ok ? '✓ All 4 steps completed — order fulfilled' : '✕ Compensation applied — order dead-lettered', ok?'ok':'fail');
+      addFinalBanner(ok);
+    }
+  };
+  es.onerror=()=>{ es.close(); addErr('Connection lost. Is server.py running?'); };
+}
+
+// ── Init all 4 happy-path steps as muted placeholders ─
+function initAllSteps(){
+  const list = document.getElementById('trace-list');
+  list.innerHTML = '';
+  HAPPY_PATH.forEach((tool, i) => {
+    const meta = TOOL_META[tool];
+    const li = document.createElement('li');
+    li.className = 'tool-item muted';
+    const isLast = i === HAPPY_PATH.length - 1;
+    li.innerHTML = `
+      <div class="tool-left">
+        <div class="tool-num" style="font-size:13px;font-weight:700;font-family:var(--mono)">${i+1}</div>
+        ${isLast ? '' : '<div class="tool-line"></div>'}
+      </div>
+      <div class="tool-body">
+        <div class="tool-top">
+          <span class="tool-name">${meta.title}</span>
+          <span class="tool-badge" style="font-family:var(--mono);font-size:9px;letter-spacing:.04em">queued</span>
+        </div>
+        ${meta.pending ? `<div style="font-size:11px;color:var(--text3);margin-top:3px">${meta.pending}</div>` : ''}
+      </div>`;
+    list.appendChild(li);
+    stepEls[tool] = li;
+  });
+}
+
+function removeSkeleton(){
+  if(skeletonEl){ skeletonEl.remove(); skeletonEl = null; }
+}
+
+// ── Tool rendering: phase 1 ───────────────────────────
+function startTool(tool, args, n){
+  removeSkeleton();
+  const meta = TOOL_META[tool] || {icon:'◦', label:tool, title:tool, doing:'Working…'};
+
+  const argStr = Object.entries(args||{})
+    .filter(([k])=>!['order_id'].includes(k))
+    .map(([k,v])=>`<span style="color:var(--text3)">${k}=</span><span style="color:var(--indigo-lt)">${v}</span>`)
+    .join('  ');
+
+  // Build richer args rows
+  const argRows = Object.entries(args||{})
+    .filter(([k])=>!['order_id'].includes(k))
+    .map(([k,v])=>`<div style="display:flex;gap:8px;align-items:baseline">
+      <span style="color:var(--text3);min-width:90px;flex-shrink:0">${k}</span>
+      <span style="color:var(--indigo-lt);font-weight:600;word-break:break-all">${v}</span>
+    </div>`)
+    .join('');
+
+  const inner = `
+    <div class="tool-left">
+      <div class="tool-num">${meta.icon}</div>
+      <div class="tool-line"></div>
+    </div>
+    <div class="tool-body" style="min-width:0">
+      <div class="tool-top">
+        <span class="tool-name">${meta.title}</span>
+        <span class="tool-badge" style="background:var(--indigo-dim);color:var(--indigo-lt)">running</span>
+        <span class="tool-ai-tag">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
+          Qwen3
+        </span>
+        <span class="step-timer" id="timer-${tool}">0.0s</span>
+      </div>
+      <div style="font-size:12px;color:var(--text2);margin:5px 0 6px;line-height:1.5">${meta.doing}</div>
+      ${argRows?`<div class="tool-args" style="margin-top:6px;font-family:var(--mono);font-size:11px;line-height:2;background:rgba(0,0,0,.2);border-radius:6px;padding:8px 10px;border:1px solid var(--border)">${argRows}</div>`:''}
+    </div>`;
+
+  let li = stepEls[tool];
+  if(li){
+    li.className = 'tool-item running';
+    li.innerHTML = inner;
+  } else {
+    li = document.createElement('li');
+    li.className = 'tool-item running';
+    li.innerHTML = inner;
+    document.getElementById('trace-list').appendChild(li);
+    stepEls[tool] = li;
+  }
+  // Start live step timer
+  const timerEl = li.querySelector(`#timer-${tool}`);
+  startStepTimer(tool, timerEl);
+  li.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+// ── Tool rendering: phase 2 ───────────────────────────
+function finishTool(tool, result){
+  const li = stepEls[tool];
+  if(!li) return;
+
+  const meta = TOOL_META[tool] || {};
+  const isCompensate = tool==='compensate_order';
+  const isSuccess    = typeof result==='string' && result.startsWith('SUCCESS');
+
+  let status, badgeText, outcomeText, detailHtml='';
+
+  if(isCompensate){
+    status='rollback'; badgeText='rolled back';
+    outcomeText = meta.done_ok || 'Compensation complete';
+    const actions = (result||'').replace('COMPENSATED:','').trim();
+    if(actions) detailHtml=`<span style="color:var(--amber-lt);font-family:var(--mono);font-size:11px">↺ ${actions}</span>`;
+  } else if(isSuccess){
+    status='success'; badgeText='success';
+    outcomeText = meta.done_ok || 'Done';
+    successCount++;
+
+    const idMatch  = result.match(/(?:reservation_id|transaction_id|tracking_id|message_id)=(\S+)/);
+    const attMatch = result.match(/attempts=(\d+)/);
+    const id  = idMatch?idMatch[1]:'';
+    const att = attMatch?parseInt(attMatch[1]):1;
+
+    if(tool==='reserve_stock'     && id){ refs['Reservation']=id; updateRefs() }
+    if(tool==='charge_payment'    && id){ refs['Transaction']=id; updateRefs() }
+    if(tool==='create_shipment'   && id){ refs['Shipment']=id; updateRefs() }
+    if(tool==='send_confirmation' && id){ refs['Confirmation']=id; updateRefs() }
+
+    detailHtml = (att>1?`<span style="color:var(--amber-lt)">↺ Retried ${att}× automatically</span>  `:'')
+               + (id?`<span style="font-family:var(--mono);font-size:11px;color:var(--text3)">${id}</span>`:'');
+  } else {
+    status='failed'; badgeText='failed';
+    outcomeText = meta.done_fail || 'Step failed';
+    const errMatch = result.match(/error=(.+)/);
+    detailHtml=`<span style="font-family:var(--mono);font-size:11px">${errMatch?errMatch[1]:result}</span>`;
+  }
+
+  // Stop live step timer, get duration
+  const duration = stopStepTimer(tool);
+
+  li.className=`tool-item ${status}`;
+
+  // Swap badge
+  const badge = li.querySelector('.tool-badge');
+  if(badge){ badge.textContent=badgeText; badge.style.background=''; badge.style.color='' }
+
+  // Replace live timer with final duration
+  const timerEl = li.querySelector('.step-timer');
+  if(timerEl){
+    timerEl.className = 'step-duration';
+    timerEl.textContent = duration;
+  }
+
+  // Remove "doing" description once done
+  const doingEl = li.querySelector('.tool-doing');
+  if(doingEl) doingEl.remove();
+
+  // Show compact outcome (ID, retry info, error code)
+  const existing = li.querySelector('.tool-result');
+  if(existing) existing.remove();
+  const resDiv = document.createElement('div');
+  resDiv.className='tool-result';
+  resDiv.style.marginTop='4px';
+  resDiv.innerHTML = detailHtml || (isSuccess ? '✓ done' : '');
+  li.querySelector('.tool-body').appendChild(resDiv);
+}
+
+function updateRefs(){
+  const panel = document.getElementById('refs-panel');
+  const dl    = document.getElementById('refs-dl');
+  panel.style.display='block';
+  dl.innerHTML = Object.entries(refs).map(([k,v])=>`
+    <dt class="info-dt">${k}</dt>
+    <dd class="info-dd mono">${v}</dd>`).join('');
+}
+
+function addSummary(text){
+  if(!text) return;
+  const panel = document.getElementById('summary-panel');
+  const textEl = document.getElementById('summary-text');
+  if(panel && textEl){
+    textEl.textContent = text;
+    panel.classList.add('vis');
+  }
+}
+
+function addFinalBanner(ok){
+  const div=document.createElement('div');
+  div.className='final-banner '+(ok?'ok':'fail');
+  div.innerHTML=`
+    <span class="final-icon">${ok?'✓':'✕'}</span>
+    <div>
+      <div class="final-title ${ok?'ok':'fail'}">${ok?'Order Fulfilled':'Order Dead-Lettered'}</div>
+      <div class="final-sub">
+        ${ok?'All steps completed — Qwen3 made every tool call autonomously'
+            :'Compensation applied — LLM detected failure and rolled back'}
+      </div>
+    </div>`;
+  document.getElementById('trace-list').appendChild(div);
+  div.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function addErr(msg){
+  const div=document.createElement('div');
+  div.className='err-box'; div.textContent=msg;
+  document.getElementById('trace-list').appendChild(div);
+}
+
+renderGrid();
+</script>
+</body>
+</html>
