@@ -243,7 +243,7 @@ async def stream_order(order_id: str):
 
 if __name__ == "__main__":
     import uvicorn
-    port = int(os.getenv("AGENT_API_PORT", "8090"))
+    port = int(os.getenv("PORT", os.getenv("AGENT_API_PORT", "8090")))
     print(f"\n  OrderFlow — Tool-Calling Agent")
     print(f"  App  → http://localhost:{port}")
     print(f"  Docs → http://localhost:{port}/docs\n")
