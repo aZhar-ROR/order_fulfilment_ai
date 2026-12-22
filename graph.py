@@ -57,8 +57,8 @@ async def _call(method: str, path: str, idem_base: str, step: str, **kw):
                 resp = await getattr(c, method)(path,
                     headers={"Idempotency-Key": idem_key}, **kw)
             status, body = resp.status_code, resp.json()
-        except httpx.TimeoutException:
-            status, body = 504, {"error": "timeout"}
+        except (httpx.TimeoutException, httpx.ConnectError, httpx.RequestError):
+            status, body = 503, {"error": "connection_failed"}
 
         if status == 200:
             return status, body, attempt
