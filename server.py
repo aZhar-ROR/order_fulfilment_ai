@@ -1,21 +1,24 @@
 """
 Order Fulfilment Agent — HTTP API Server
 -----------------------------------------
-Run:  python server.py
-Port: 8090
-
 Endpoints:
   GET  /                           → serves frontend/index.html
   GET  /api/health                 → health check
   GET  /api/products               → product catalogue
+  POST /api/parse-order            → NLP order parsing
   POST /api/orders                 → create order, returns {order_id}
   GET  /api/orders/{id}/stream     → SSE: LLM tool calls + results live
+  GET  /api/orders/{id}            → order status + step history
+  POST /api/orders/{id}/resume     → human approval decision
+  GET  /api/dead-letters           → failed orders pending review
+  GET  /api/stats                  → order counts by final state
   GET  /docs                       → interactive API docs
 """
 import asyncio, json, os, random, string, time, re
+from contextlib import asynccontextmanager
 from typing import AsyncGenerator
-import httpx
 
+import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, FileResponse
@@ -25,12 +28,47 @@ from langgraph.types import Command
 
 load_dotenv()
 
-from graph import agent, build_messages, _done
+from graph import build_agent, build_messages, _done
+import store
 
-# Queue per order_id — set when the graph is interrupted awaiting human approval
-_human_decisions: dict[str, asyncio.Queue] = {}
+# ── Checkpointer setup (Postgres → SQLite → Memory) ──────────────────────────
+_agent = None
 
-app = FastAPI(title="Order Fulfilment Agent API", version="2.0.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global _agent
+    db_url = os.getenv("DATABASE_URL", "")
+
+    if db_url:
+        try:
+            from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+            async with AsyncPostgresSaver.from_conn_string(db_url) as saver:
+                await saver.setup()
+                _agent = build_agent(saver)
+                print("✓ Postgres checkpointer ready")
+                yield
+                return
+        except Exception as e:
+            print(f"⚠ Postgres checkpointer failed ({e}), falling back")
+
+    try:
+        from langgraph.checkpoint.sqlite import SqliteSaver
+        db_path = os.getenv("CHECKPOINT_DB", "./checkpoints.db")
+        with SqliteSaver.from_conn_string(db_path) as saver:
+            _agent = build_agent(saver)
+            print(f"✓ SQLite checkpointer ready ({db_path})")
+            yield
+            return
+    except Exception as e:
+        print(f"⚠ SQLite checkpointer failed ({e}), using in-memory")
+
+    from langgraph.checkpoint.memory import MemorySaver
+    _agent = build_agent(MemorySaver())
+    print("⚠ In-memory checkpointer — not crash-safe")
+    yield
+
+
+app = FastAPI(title="Order Fulfilment Agent API", version="2.0.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 PRODUCTS = [
@@ -52,10 +90,13 @@ PRODUCTS = [
 ]
 
 _pending: dict[str, dict] = {}
+_human_decisions: dict[str, asyncio.Queue] = {}
 
 def _gen_id() -> str:
     return "ORD-" + "".join(random.choices(string.ascii_uppercase + string.digits, k=8))
 
+
+# ── Pydantic models ───────────────────────────────────────────────────────────
 
 class OrderRequest(BaseModel):
     sku: str
@@ -71,21 +112,35 @@ class OrderRequest(BaseModel):
     force_fail: bool = False
 
 
+class ParseRequest(BaseModel):
+    prompt: str
+
+
+class ResumeRequest(BaseModel):
+    decision: str = "approved"
+
+
+# ── Static + health ───────────────────────────────────────────────────────────
+
 @app.get("/", include_in_schema=False)
 async def serve_frontend():
     return FileResponse("frontend/index.html")
 
 @app.get("/api/health")
 async def health():
-    return {"status": "ok", "agent": "tool-calling", "model": os.getenv("OLLAMA_MODEL")}
+    return {
+        "status": "ok",
+        "agent": "tool-calling",
+        "model": os.getenv("GROQ_MODEL", os.getenv("OLLAMA_MODEL", "unknown")),
+        "checkpointer": "postgres" if os.getenv("DATABASE_URL") else "sqlite",
+    }
 
 @app.get("/api/products")
 async def get_products():
     return PRODUCTS
 
 
-class ParseRequest(BaseModel):
-    prompt: str
+# ── NLP order parsing ─────────────────────────────────────────────────────────
 
 _AI_PROVIDER = os.getenv("AI_PROVIDER", "ollama").lower()
 
@@ -98,9 +153,9 @@ async def parse_order(body: ParseRequest):
 Available products:
 {products_list}
 
-Return exactly this JSON shape (no markdown, no explanation, no extra text):
+Return exactly this JSON shape (no markdown, no explanation):
 {{
-  "sku": "<exact SKU from list above — match closest product>",
+  "sku": "<exact SKU from list above>",
   "product_name": "<matched product name>",
   "customer_name": "<full name>",
   "email": "<email>",
@@ -118,31 +173,26 @@ Rules:
 - Default payment_method to "UPI" if not mentioned.
 - For missing fields use empty string "".
 """
-
     if _AI_PROVIDER == "groq":
-        groq_url   = "https://api.groq.com/openai/v1/chat/completions"
-        groq_key   = os.getenv("GROQ_API_KEY", "")
-        model      = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
         async with httpx.AsyncClient(timeout=60) as c:
-            r = await c.post(groq_url,
-                headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
-                json={"model": model, "temperature": 0, "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user",   "content": body.prompt},
-                ]},
+            r = await c.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": f"Bearer {os.getenv('GROQ_API_KEY','')}",
+                         "Content-Type": "application/json"},
+                json={"model": os.getenv("GROQ_MODEL","llama-3.3-70b-versatile"),
+                      "temperature": 0,
+                      "messages": [{"role":"system","content":system},
+                                   {"role":"user","content":body.prompt}]},
             )
             r.raise_for_status()
             content = r.json()["choices"][0]["message"]["content"]
     else:
         ollama_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-        model      = os.getenv("OLLAMA_MODEL", "qwen3:1.7b")
         async with httpx.AsyncClient(timeout=60) as c:
             r = await c.post(f"{ollama_url}/api/chat", json={
-                "model": model, "stream": False,
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user",   "content": body.prompt},
-                ],
+                "model": os.getenv("OLLAMA_MODEL","qwen3:1.7b"), "stream": False,
+                "messages": [{"role":"system","content":system},
+                             {"role":"user","content":body.prompt}],
                 "options": {"temperature": 0},
             })
             r.raise_for_status()
@@ -152,8 +202,10 @@ Rules:
     m = re.search(r"\{.*\}", content, re.DOTALL)
     if not m:
         raise HTTPException(422, detail=f"LLM returned no JSON: {content[:300]}")
-    parsed = json.loads(m.group())
-    return parsed
+    return json.loads(m.group())
+
+
+# ── Order lifecycle ───────────────────────────────────────────────────────────
 
 @app.post("/api/orders")
 async def create_order(body: OrderRequest):
@@ -166,7 +218,7 @@ async def create_order(body: OrderRequest):
 async def stream_order(order_id: str):
     body = _pending.pop(order_id, None)
     if not body:
-        raise HTTPException(status_code=404, detail="Order not found or already streamed")
+        raise HTTPException(404, "Order not found or already streamed")
 
     sku = "SKU-BLOCKED" if body["force_fail"] else body["sku"]
     full_address = f"{body['address']}, {body['city']} - {body['pincode']}, {body['state']}"
@@ -182,6 +234,8 @@ async def stream_order(order_id: str):
     }
 
     _done.pop(order_id, None)
+    store.init_order(order_id, order)
+
     agent_input = build_messages(order)
     config = {"configurable": {"thread_id": order_id}}
 
@@ -192,21 +246,22 @@ async def stream_order(order_id: str):
         def _process(event) -> str | None:
             kind = event.get("event")
             name = event.get("name", "")
-            # Human approval tool is handled via interrupt — suppress its SSE events
             if name == "request_human_approval":
                 return None
             if kind == "on_tool_start":
-                raw_input = event.get("data", {}).get("input", {})
-                safe_input = {}
-                for k, v in (raw_input if isinstance(raw_input, dict) else {}).items():
+                raw = event.get("data", {}).get("input", {})
+                safe = {}
+                for k, v in (raw if isinstance(raw, dict) else {}).items():
                     try:
-                        json.dumps(v); safe_input[k] = v
+                        json.dumps(v); safe[k] = v
                     except Exception:
-                        safe_input[k] = str(v)
-                return sse({"type": "tool_call", "tool": name, "args": safe_input})
+                        safe[k] = str(v)
+                store.start_step(order_id, name)
+                return sse({"type": "tool_call", "tool": name, "args": safe})
             if kind == "on_tool_end":
-                output = event.get("data", {}).get("output", "")
-                result = output.content if hasattr(output, "content") else (output if isinstance(output, str) else str(output))
+                out = event.get("data", {}).get("output", "")
+                result = out.content if hasattr(out, "content") else (out if isinstance(out, str) else str(out))
+                store.finish_step(order_id, name, result)
                 return sse({"type": "tool_result", "tool": name, "result": result})
             if kind == "on_chat_model_end":
                 out = event.get("data", {}).get("output")
@@ -218,18 +273,19 @@ async def stream_order(order_id: str):
 
         # Phase 1: run until graph completes or hits an interrupt
         try:
-            async for event in agent.astream_events(agent_input, config=config, version="v2"):
+            async for event in _agent.astream_events(agent_input, config=config, version="v2"):
                 chunk = _process(event)
                 if chunk:
                     yield chunk
         except Exception as e:
             import traceback; traceback.print_exc()
             yield sse({"type": "error", "message": str(e)})
+            store.finish_order(order_id, False)
             return
 
         # Detect interrupt (waiting for human approval)
         try:
-            state = agent.get_state(config)
+            state = _agent.get_state(config)
             all_interrupts = [i for task in (state.tasks or []) for i in getattr(task, "interrupts", [])]
         except Exception:
             all_interrupts = []
@@ -257,17 +313,28 @@ async def stream_order(order_id: str):
 
             # Phase 2: resume the graph
             try:
-                async for event in agent.astream_events(Command(resume=decision), config=config, version="v2"):
+                async for event in _agent.astream_events(Command(resume=decision), config=config, version="v2"):
                     chunk = _process(event)
                     if chunk:
                         yield chunk
             except Exception as e:
                 import traceback; traceback.print_exc()
                 yield sse({"type": "error", "message": str(e)})
+                store.finish_order(order_id, False)
                 return
 
         order_state = _done.get(order_id, {})
-        yield sse({"type": "done", "fulfilled": bool(order_state.get("confirmation_sent")), "state": order_state})
+        fulfilled = bool(order_state.get("confirmation_sent"))
+        store.finish_order(order_id, fulfilled)
+
+        # Safety net: record dead letter if not already done by the agent tool
+        if not fulfilled and not order_state.get("dead_lettered"):
+            # Find the last failed step from store
+            steps = store._orders.get(order_id, {}).get("steps", [])
+            failing = next((s["tool"] for s in reversed(steps) if s["status"] == "failed"), "unknown")
+            store.record_dead_letter(order_id, failing, "Agent did not complete fulfilment")
+
+        yield sse({"type": "done", "fulfilled": fulfilled, "state": order_state})
 
     return StreamingResponse(
         generate(),
@@ -276,16 +343,56 @@ async def stream_order(order_id: str):
     )
 
 
-class ResumeRequest(BaseModel):
-    decision: str = "approved"
+@app.get("/api/orders/{order_id}")
+async def get_order(order_id: str):
+    order = store._orders.get(order_id)
+    if not order:
+        raise HTTPException(404, "Order not found")
+    return order
 
 
 @app.post("/api/orders/{order_id}/resume")
 async def resume_order(order_id: str, body: ResumeRequest):
     if order_id not in _human_decisions:
-        raise HTTPException(status_code=404, detail="Order not awaiting human review")
+        raise HTTPException(404, "Order not awaiting human review")
     await _human_decisions[order_id].put(body.decision)
     return {"status": "ok", "decision": body.decision}
+
+
+@app.get("/api/dead-letters")
+async def get_dead_letters():
+    return {"count": len(store._dead_letters), "items": store._dead_letters}
+
+
+@app.get("/api/stats")
+async def get_stats():
+    in_progress = sum(1 for o in store._orders.values() if o["status"] == "in_progress")
+    return {**store._stats, "in_progress": in_progress}
+
+
+# ── Stretch: retry a dead-lettered order ─────────────────────────────────────
+
+@app.post("/api/dead-letters/{order_id}/retry")
+async def retry_dead_letter(order_id: str):
+    """Remove from dead-letters and re-queue the order for processing."""
+    dl = next((d for d in store._dead_letters if d["order_id"] == order_id), None)
+    if not dl:
+        raise HTTPException(404, "Dead-lettered order not found")
+    store._dead_letters.remove(dl)
+    # Re-queue with original data
+    _pending[order_id] = {
+        "sku": dl.get("sku", ""),
+        "amount": dl.get("amount", 0),
+        "payment_method": "UPI",
+        "customer_name": dl.get("customer_name", ""),
+        "phone": "", "address": "", "city": "", "state": "", "pincode": "",
+        "email": "", "force_fail": False,
+    }
+    if order_id in store._orders:
+        store._orders[order_id]["status"] = "in_progress"
+        store._orders[order_id]["steps"] = []
+    return {"status": "requeued", "order_id": order_id,
+            "stream": f"/api/orders/{order_id}/stream"}
 
 
 if __name__ == "__main__":

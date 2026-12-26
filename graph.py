@@ -1,41 +1,32 @@
 """
 Order Fulfilment — Tool-Calling Agent
 --------------------------------------
-The LLM (Qwen3) decides which tools to call and in what order.
-It reads the order, reasons about the next step, and calls the tool.
-
-Flow the LLM discovers on its own:
-  reserve_stock → charge_payment → create_shipment → send_confirmation
-  If any step FAILS → compensate_order → stop
-
-This is a true ReAct agent: LLM reasons + selects tools autonomously.
+Flow: reserve_stock → (human_approval) → charge_payment → create_shipment
+      → send_confirmation
+On any failure: compensate_order → dead_letter
 """
 import asyncio, os
 from langchain_core.tools import tool
 from langchain_core.messages import SystemMessage
 from langgraph.prebuilt import create_react_agent
-from langgraph.checkpoint.memory import MemorySaver
 from langgraph.types import interrupt
 from dotenv import load_dotenv
 import httpx
+
+import store
 
 load_dotenv()
 
 API_BASE    = os.getenv("MOCK_API_URL",    "http://localhost:8001")
 MAX_RETRIES = int(os.getenv("MAX_RETRIES", "3"))
 
-# ── LLM provider selection ────────────────────────────────────────
-# Set AI_PROVIDER=groq in .env to use Groq, otherwise defaults to Ollama
+# ── LLM ──────────────────────────────────────────────────────────────────────
 _provider = os.getenv("AI_PROVIDER", "ollama").lower()
 
 if _provider == "groq":
     from langchain_groq import ChatGroq
     _model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
-    llm = ChatGroq(
-        api_key=os.getenv("GROQ_API_KEY"),
-        model=_model,
-        temperature=0,
-    )
+    llm = ChatGroq(api_key=os.getenv("GROQ_API_KEY"), model=_model, temperature=0)
 else:
     from langchain_ollama import ChatOllama
     _model = os.getenv("OLLAMA_MODEL", "qwen3:1.7b")
@@ -56,8 +47,9 @@ async def _call(method: str, path: str, idem_base: str, step: str, **kw):
         idem_key = f"{idem_base}:{step}:a{attempt}"
         try:
             async with httpx.AsyncClient(base_url=API_BASE, timeout=10) as c:
-                resp = await getattr(c, method)(path,
-                    headers={"Idempotency-Key": idem_key}, **kw)
+                resp = await getattr(c, method)(
+                    path, headers={"Idempotency-Key": idem_key}, **kw
+                )
             status, body = resp.status_code, resp.json()
         except (httpx.TimeoutException, httpx.ConnectError, httpx.RequestError):
             status, body = 503, {"error": "connection_failed"}
@@ -66,14 +58,14 @@ async def _call(method: str, path: str, idem_base: str, step: str, **kw):
             return status, body, attempt
         if 400 <= status < 500 and status != 429:   # permanent failure
             return status, body, attempt
-        if attempt < MAX_RETRIES:                    # transient — wait and retry
+        if attempt < MAX_RETRIES:
             await asyncio.sleep(2 ** (attempt - 1))
 
     return status, body, attempt
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-#  Tools — the LLM selects and calls these
+#  Tools
 # ══════════════════════════════════════════════════════════════════════════════
 
 @tool
@@ -89,23 +81,45 @@ async def reserve_stock(order_id: str, sku: str, quantity: int = 1) -> str:
     if status == 200:
         _done.setdefault(order_id, {})["stock_reserved"] = True
         return f"SUCCESS reservation_id={body['reservation_id']} attempts={att}"
-    return f"FAILED http={status} error={body.get('error', 'unknown')}"
+    perm = body.get("permanent", False)
+    return f"FAILED http={status} error={body.get('error','unknown')} permanent={perm}"
 
 
 @tool
-async def charge_payment(order_id: str, amount: float, payment_method: str) -> str:
+async def request_human_approval(order_id: str, reservation_id: str) -> str:
+    """
+    Pause and request human approval before charging the customer.
+    Call AFTER reserve_stock SUCCESS, BEFORE charge_payment.
+    Returns 'approved' or 'rejected'.
+    """
+    decision = interrupt({"order_id": order_id, "reservation_id": reservation_id})
+    return decision
+
+
+@tool
+async def charge_payment(
+    order_id: str, amount: float, payment_method: str, customer_id: str = ""
+) -> str:
     """
     Charge the customer for the order.
-    Call AFTER reserve_stock succeeds. Returns transaction_id on success or FAILED.
+    Call AFTER reserve_stock (and human approval if required) succeeds.
+    Pass customer_id (customer name) so the payment gateway can check block-lists.
+    Returns transaction_id on success or FAILED.
     """
     status, body, att = await _call(
         "post", "/payment/charge", order_id, "charge_payment",
-        json={"order_id": order_id, "amount": amount, "payment_method": payment_method},
+        json={
+            "order_id": order_id,
+            "amount": amount,
+            "payment_method": payment_method,
+            "customer_id": customer_id,
+        },
     )
     if status == 200:
         _done.setdefault(order_id, {})["payment_charged"] = True
         return f"SUCCESS transaction_id={body['transaction_id']} attempts={att}"
-    return f"FAILED http={status} error={body.get('error', 'unknown')}"
+    perm = body.get("permanent", False)
+    return f"FAILED http={status} error={body.get('error','unknown')} permanent={perm}"
 
 
 @tool
@@ -121,7 +135,7 @@ async def create_shipment(order_id: str, address: str) -> str:
     if status == 200:
         _done.setdefault(order_id, {})["shipment_created"] = True
         return f"SUCCESS tracking_id={body['tracking_id']} attempts={att}"
-    return f"FAILED http={status} error={body.get('error', 'unknown')}"
+    return f"FAILED http={status} error={body.get('error','unknown')}"
 
 
 @tool
@@ -137,27 +151,14 @@ async def send_confirmation(order_id: str, email: str) -> str:
     if status == 200:
         _done.setdefault(order_id, {})["confirmation_sent"] = True
         return f"SUCCESS message_id={body['message_id']}"
-    return f"FAILED http={status} error={body.get('error', 'unknown')}"
-
-
-@tool
-async def request_human_approval(order_id: str, reservation_id: str) -> str:
-    """
-    Pause and request human approval before charging the customer.
-    Call this AFTER reserve_stock returns SUCCESS, BEFORE charge_payment.
-    Pass the reservation_id from the reserve_stock result.
-    Returns 'approved' or 'rejected'.
-    """
-    decision = interrupt({"order_id": order_id, "reservation_id": reservation_id})
-    return decision
+    return f"FAILED http={status} error={body.get('error','unknown')}"
 
 
 @tool
 async def compensate_order(order_id: str) -> str:
     """
-    Rollback the order: refund payment (if charged) and release stock (if reserved).
-    Call this when ANY step returns FAILED to undo completed steps.
-    After compensating, stop — do not continue to remaining steps.
+    Rollback: refund payment (if charged) and release stock (if reserved).
+    Call when ANY step returns FAILED. After compensating, call dead_letter.
     """
     state = _done.get(order_id, {})
     actions = []
@@ -172,45 +173,64 @@ async def compensate_order(order_id: str) -> str:
     return f"COMPENSATED: {', '.join(actions) or 'nothing_to_rollback'}"
 
 
+@tool
+async def dead_letter(order_id: str, failing_step: str, reason: str) -> str:
+    """
+    Record a permanently failed order for human review.
+    Call AFTER compensate_order completes. Pass the step name that caused failure.
+    """
+    store.record_dead_letter(order_id, failing_step, reason)
+    _done.setdefault(order_id, {})["dead_lettered"] = True
+    return f"DEAD_LETTERED order_id={order_id} failing_step={failing_step}"
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 #  Agent setup
 # ══════════════════════════════════════════════════════════════════════════════
 
-TOOLS = [reserve_stock, request_human_approval, charge_payment, create_shipment, send_confirmation, compensate_order]
+TOOLS = [
+    reserve_stock,
+    request_human_approval,
+    charge_payment,
+    create_shipment,
+    send_confirmation,
+    compensate_order,
+    dead_letter,
+]
 
 _no_think = "/no_think\n" if _provider != "groq" else ""
-SYSTEM_PROMPT = f"""{_no_think}You are an order fulfilment agent. You MUST call tools in this exact sequence:
+SYSTEM_PROMPT = f"""{_no_think}You are an order fulfilment agent. Call tools in this exact sequence:
 
-1. reserve_stock            → wait for result
-2. request_human_approval   → call after reserve_stock SUCCESS, passing order_id and the reservation_id
-3. charge_payment           → ONLY if step 2 returned 'approved'; if 'rejected', call compensate_order instead
+1. reserve_stock            → call FIRST with sku and quantity
+2. request_human_approval   → call after reserve_stock SUCCESS, passing reservation_id
+3. charge_payment           → ONLY if step 2 returned 'approved'; pass customer name as customer_id
 4. create_shipment          → ONLY if step 3 returned SUCCESS
 5. send_confirmation        → ONLY if step 4 returned SUCCESS
 
-If ANY tool returns FAILED or if request_human_approval returns 'rejected':
-- Call compensate_order ONCE, then write your summary.
+If ANY tool returns FAILED, or request_human_approval returns 'rejected':
+6. compensate_order         → call ONCE to undo completed steps
+7. dead_letter              → ALWAYS call after compensate_order; pass the failing tool name as failing_step
 
-STRICT RULES:
+RULES:
 - Call ONE tool at a time. Wait for its result before calling the next.
-- Do NOT write your final summary until after step 5 (or after compensate_order).
-- Do NOT skip any step. Do NOT assume a step succeeded without calling it.
 - Each tool handles retries internally — never call the same tool twice.
-- For request_human_approval: extract the reservation_id value from the reserve_stock result string.
-
-After all tools are done, write ONE sentence: what happened and whether the order is complete.
+- If a FAILED result includes permanent=True, do NOT retry; go straight to compensate_order.
+- Extract reservation_id from the reserve_stock result string.
+- After step 5 OR after step 7, write ONE sentence summarising what happened.
 """
 
-checkpointer = MemorySaver()
-agent = create_react_agent(
-    llm,
-    TOOLS,
-    prompt=SystemMessage(content=SYSTEM_PROMPT),
-    checkpointer=checkpointer,
-)
+
+def build_agent(checkpointer):
+    """Create the ReAct agent with the given checkpointer."""
+    return create_react_agent(
+        llm,
+        TOOLS,
+        prompt=SystemMessage(content=SYSTEM_PROMPT),
+        checkpointer=checkpointer,
+    )
 
 
 def build_messages(order: dict) -> dict:
-    """Build the agent input from order details."""
     content = (
         f"Process this order:\n"
         f"order_id={order['order_id']}\n"
