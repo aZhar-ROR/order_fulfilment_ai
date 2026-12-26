@@ -765,6 +765,13 @@ header{
 .po-status.ok{color:var(--green-lt)}
 
 /* ── Prompt overlay review step ───────────────── */
+.po-missing-label{font-size:12px;font-weight:600;color:var(--text2);margin-bottom:4px}
+.po-missing-input{
+  width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:var(--rs);
+  background:var(--surface2);color:var(--text);font-size:13px;font-family:inherit;outline:none;
+  transition:border-color .15s;
+}
+.po-missing-input:focus{border-color:var(--amber)}
 .po-review{display:none}
 .po-review-title{font-size:13px;font-weight:600;color:var(--text2);margin-bottom:12px;text-transform:uppercase;letter-spacing:.06em}
 .po-review-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
@@ -871,6 +878,23 @@ header{
           <button class="btn btn-primary" onclick="parseAndOrderOverlay()" id="po-btn">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
             Process Order
+          </button>
+        </div>
+      </div>
+
+      <!-- Step 1.5: fill in missing required details -->
+      <div class="po-review" id="po-missing" style="display:none">
+        <div class="po-review-title" style="color:var(--amber-lt)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="display:inline-block;vertical-align:middle;margin-right:5px"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          A few details are missing
+        </div>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:14px">AI couldn't find these from your prompt — please fill them in:</div>
+        <div id="po-missing-fields" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px"></div>
+        <div class="po-footer">
+          <button class="btn btn-ghost" onclick="backToPrompt()">← Edit prompt</button>
+          <button class="btn btn-primary" onclick="submitMissingFields()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+            Continue
           </button>
         </div>
       </div>
@@ -1536,8 +1560,53 @@ let _parsedReview = null;
 let _parsedProductReview = null;
 
 function backToPrompt(){
-  document.getElementById('po-review').style.display = 'none';
-  document.getElementById('po-input').style.display = 'block';
+  document.getElementById('po-review').style.display   = 'none';
+  document.getElementById('po-missing').style.display  = 'none';
+  document.getElementById('po-input').style.display    = 'block';
+}
+
+const REQUIRED_FIELDS = [
+  {key:'customer_name', label:'Full Name',       placeholder:'e.g. Azharuddin Mallick'},
+  {key:'email',         label:'Email',           placeholder:'e.g. azhar@example.com'},
+  {key:'phone',         label:'Phone',           placeholder:'e.g. 9876543210'},
+  {key:'address',       label:'Street Address',  placeholder:'e.g. 12 MG Road'},
+  {key:'city',          label:'City',            placeholder:'e.g. Kolkata'},
+  {key:'pincode',       label:'Pincode',         placeholder:'e.g. 700001'},
+];
+
+function showMissingFields(parsed, missing){
+  const container = document.getElementById('po-missing-fields');
+  container.innerHTML = missing.map(f =>
+    `<div>
+       <div class="po-missing-label">${f.label}</div>
+       <input class="po-missing-input" id="miss-${f.key}"
+         placeholder="${f.placeholder}" value="${parsed[f.key]||''}" />
+     </div>`
+  ).join('');
+  document.getElementById('po-input').style.display   = 'none';
+  document.getElementById('po-missing').style.display = 'block';
+  // Focus first input
+  const first = container.querySelector('input');
+  if(first) first.focus();
+}
+
+function submitMissingFields(){
+  if(!_parsedReview) return;
+  for(const f of REQUIRED_FIELDS){
+    const el = document.getElementById('miss-'+f.key);
+    if(el && el.value.trim()) _parsedReview[f.key] = el.value.trim();
+  }
+  // Check again — if still missing, highlight
+  const stillMissing = REQUIRED_FIELDS.filter(f => !_parsedReview[f.key]);
+  if(stillMissing.length){
+    stillMissing.forEach(f => {
+      const el = document.getElementById('miss-'+f.key);
+      if(el){ el.style.borderColor='var(--red)'; el.focus(); }
+    });
+    return;
+  }
+  document.getElementById('po-missing').style.display = 'none';
+  showPoReview(_parsedReview, _parsedProductReview);
 }
 
 function showPoReview(parsed, product){
@@ -1632,11 +1701,17 @@ async function parseAndOrderOverlay(){
     return;
   }
 
-  // Show review step instead of going to checkout directly
   _parsedReview = parsed;
   _parsedProductReview = cur;
   setPoStatus('');
-  showPoReview(parsed, cur);
+
+  // Check for missing required fields — ask human to fill them in
+  const missing = REQUIRED_FIELDS.filter(f => !parsed[f.key]);
+  if(missing.length){
+    showMissingFields(parsed, missing);
+  } else {
+    showPoReview(parsed, cur);
+  }
 
   btn.disabled=false;
   btn.innerHTML=`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg> Process Order`;
