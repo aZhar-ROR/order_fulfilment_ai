@@ -12,7 +12,7 @@ Endpoints:
   GET  /api/orders/{id}/stream     → SSE: LLM tool calls + results live
   GET  /docs                       → interactive API docs
 """
-import json, os, random, string, time, re
+import asyncio, json, os, random, string, time, re
 from typing import AsyncGenerator
 import httpx
 
@@ -21,10 +21,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, FileResponse
 from pydantic import BaseModel
 from dotenv import load_dotenv
+from langgraph.types import Command
 
 load_dotenv()
 
 from graph import agent, build_messages, _done
+
+# Queue per order_id — set when the graph is interrupted awaiting human approval
+_human_decisions: dict[str, asyncio.Queue] = {}
 
 app = FastAPI(title="Order Fulfilment Agent API", version="2.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -177,9 +181,7 @@ async def stream_order(order_id: str):
         "email": body["email"],
     }
 
-    # Clean up any prior state for this order
     _done.pop(order_id, None)
-
     agent_input = build_messages(order)
     config = {"configurable": {"thread_id": order_id}}
 
@@ -187,58 +189,103 @@ async def stream_order(order_id: str):
         def sse(data: dict) -> str:
             return f"data: {json.dumps(data)}\n\n"
 
+        def _process(event) -> str | None:
+            kind = event.get("event")
+            name = event.get("name", "")
+            # Human approval tool is handled via interrupt — suppress its SSE events
+            if name == "request_human_approval":
+                return None
+            if kind == "on_tool_start":
+                raw_input = event.get("data", {}).get("input", {})
+                safe_input = {}
+                for k, v in (raw_input if isinstance(raw_input, dict) else {}).items():
+                    try:
+                        json.dumps(v); safe_input[k] = v
+                    except Exception:
+                        safe_input[k] = str(v)
+                return sse({"type": "tool_call", "tool": name, "args": safe_input})
+            if kind == "on_tool_end":
+                output = event.get("data", {}).get("output", "")
+                result = output.content if hasattr(output, "content") else (output if isinstance(output, str) else str(output))
+                return sse({"type": "tool_result", "tool": name, "result": result})
+            if kind == "on_chat_model_end":
+                out = event.get("data", {}).get("output")
+                if out and hasattr(out, "content") and out.content and not getattr(out, "tool_calls", None):
+                    return sse({"type": "llm_summary", "content": out.content})
+            return None
+
         yield sse({"type": "started", "order_id": order_id})
 
+        # Phase 1: run until graph completes or hits an interrupt
         try:
             async for event in agent.astream_events(agent_input, config=config, version="v2"):
-                kind = event.get("event")
-                name = event.get("name", "")
-
-                # LLM decided to call a tool
-                if kind == "on_tool_start":
-                    raw_input = event.get("data", {}).get("input", {})
-                    safe_input = {}
-                    for k, v in (raw_input if isinstance(raw_input, dict) else {}).items():
-                        try:
-                            json.dumps(v); safe_input[k] = v
-                        except Exception:
-                            safe_input[k] = str(v)
-                    yield sse({"type": "tool_call", "tool": name, "args": safe_input})
-
-                # Tool returned a result
-                elif kind == "on_tool_end":
-                    output = event.get("data", {}).get("output", "")
-                    if hasattr(output, "content"):
-                        result = output.content
-                    elif isinstance(output, str):
-                        result = output
-                    else:
-                        result = str(output)
-                    yield sse({"type": "tool_result", "tool": name, "result": result})
-
-                # Final LLM message (after all tool calls)
-                elif kind == "on_chat_model_end":
-                    out = event.get("data", {}).get("output")
-                    if out and hasattr(out, "content") and out.content:
-                        # Only emit if no tool calls (it's the final summary)
-                        if not getattr(out, "tool_calls", None):
-                            yield sse({"type": "llm_summary", "content": out.content})
-
+                chunk = _process(event)
+                if chunk:
+                    yield chunk
         except Exception as e:
-            import traceback
-            traceback.print_exc()
+            import traceback; traceback.print_exc()
             yield sse({"type": "error", "message": str(e)})
+            return
 
-        # Final status
+        # Detect interrupt (waiting for human approval)
+        try:
+            state = agent.get_state(config)
+            all_interrupts = [i for task in (state.tasks or []) for i in getattr(task, "interrupts", [])]
+        except Exception:
+            all_interrupts = []
+
+        if all_interrupts:
+            interrupt_val = getattr(all_interrupts[0], "value", {}) or {}
+            queue: asyncio.Queue = asyncio.Queue()
+            _human_decisions[order_id] = queue
+
+            yield sse({
+                "type": "human_review_required",
+                "order_id": order_id,
+                "reservation_id": interrupt_val.get("reservation_id", ""),
+            })
+
+            try:
+                decision = await asyncio.wait_for(queue.get(), timeout=300)
+            except asyncio.TimeoutError:
+                decision = "rejected"
+                yield sse({"type": "human_timeout", "message": "Review timed out — order rejected"})
+            finally:
+                _human_decisions.pop(order_id, None)
+
+            yield sse({"type": "human_decision", "decision": decision})
+
+            # Phase 2: resume the graph
+            try:
+                async for event in agent.astream_events(Command(resume=decision), config=config, version="v2"):
+                    chunk = _process(event)
+                    if chunk:
+                        yield chunk
+            except Exception as e:
+                import traceback; traceback.print_exc()
+                yield sse({"type": "error", "message": str(e)})
+                return
+
         order_state = _done.get(order_id, {})
-        fulfilled = order_state.get("confirmation_sent", False)
-        yield sse({"type": "done", "fulfilled": fulfilled, "state": order_state})
+        yield sse({"type": "done", "fulfilled": bool(order_state.get("confirmation_sent")), "state": order_state})
 
     return StreamingResponse(
         generate(),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
+
+
+class ResumeRequest(BaseModel):
+    decision: str = "approved"
+
+
+@app.post("/api/orders/{order_id}/resume")
+async def resume_order(order_id: str, body: ResumeRequest):
+    if order_id not in _human_decisions:
+        raise HTTPException(status_code=404, detail="Order not awaiting human review")
+    await _human_decisions[order_id].put(body.decision)
+    return {"status": "ok", "decision": body.decision}
 
 
 if __name__ == "__main__":

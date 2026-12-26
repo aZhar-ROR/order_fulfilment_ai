@@ -763,6 +763,42 @@ header{
 .po-status.vis{display:flex}
 .po-status.err{color:var(--red-lt)}
 .po-status.ok{color:var(--green-lt)}
+
+/* ── Prompt overlay review step ───────────────── */
+.po-review{display:none}
+.po-review-title{font-size:13px;font-weight:600;color:var(--text2);margin-bottom:12px;text-transform:uppercase;letter-spacing:.06em}
+.po-review-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.po-review-item{background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:10px 12px}
+.po-review-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px;font-weight:600}
+.po-review-value{font-size:13px;color:var(--text);font-weight:500;word-break:break-word}
+.po-review-item.full{grid-column:1/-1}
+
+/* ── Human approval card in trace ─────────────── */
+.approval-card{
+  background:var(--amber-dim);border:1px solid rgba(245,158,11,.35);
+  border-radius:var(--r);padding:16px 20px;margin:12px 0;
+}
+.approval-card-title{
+  font-size:13px;font-weight:700;color:var(--amber-lt);
+  display:flex;align-items:center;gap:8px;margin-bottom:6px;
+}
+.approval-card-body{font-size:12px;color:var(--text2);margin-bottom:14px}
+.approval-btns{display:flex;gap:10px}
+.btn-approve{
+  padding:7px 18px;border-radius:var(--rs);font-size:13px;font-weight:600;
+  font-family:inherit;cursor:pointer;border:1px solid;transition:all .15s;
+  background:var(--green-dim);color:var(--green-lt);border-color:rgba(34,197,94,.4);
+}
+.btn-approve:hover{background:rgba(34,197,94,.2)}
+.btn-reject{
+  padding:7px 18px;border-radius:var(--rs);font-size:13px;font-weight:600;
+  font-family:inherit;cursor:pointer;border:1px solid;transition:all .15s;
+  background:var(--red-dim);color:var(--red-lt);border-color:rgba(239,68,68,.4);
+}
+.btn-reject:hover{background:rgba(239,68,68,.2)}
+.approval-decided{font-size:13px;font-weight:600;padding:4px 0}
+.approval-decided.ok{color:var(--green-lt)}
+.approval-decided.rej{color:var(--red-lt)}
 </style>
 </head>
 <body>
@@ -820,20 +856,36 @@ header{
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <textarea id="po-prompt" class="po-textarea"
-        placeholder="e.g. Order 1 Apple AirPods Pro 2 for Azharuddin Mallick, email azhar@yopmail.com, phone 7076404076, address Mandir Para Tarakeswar Hooghly 712410, pay by UPI"></textarea>
-      <div class="po-footer">
-        <div style="display:flex;align-items:center;gap:10px">
-          <button class="prompt-template" onclick="fillOverlayTemplate()">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2h-2"/></svg>
-            Use template
+      <!-- Step 1: prompt input -->
+      <div id="po-input">
+        <textarea id="po-prompt" class="po-textarea"
+          placeholder="e.g. Order 1 Apple AirPods Pro 2 for Azharuddin Mallick, email azhar@yopmail.com, phone 7076404076, address Mandir Para Tarakeswar Hooghly 712410, pay by UPI"></textarea>
+        <div class="po-footer">
+          <div style="display:flex;align-items:center;gap:10px">
+            <button class="prompt-template" onclick="fillOverlayTemplate()">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2h-2"/></svg>
+              Use template
+            </button>
+            <span class="po-status" id="po-status"></span>
+          </div>
+          <button class="btn btn-primary" onclick="parseAndOrderOverlay()" id="po-btn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
+            Process Order
           </button>
-          <span class="po-status" id="po-status"></span>
         </div>
-        <button class="btn btn-primary" onclick="parseAndOrderOverlay()" id="po-btn">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
-          Process Order
-        </button>
+      </div>
+
+      <!-- Step 2: review parsed order before confirming -->
+      <div class="po-review" id="po-review">
+        <div class="po-review-title">Review your order</div>
+        <div class="po-review-grid" id="po-review-grid"></div>
+        <div class="po-footer">
+          <button class="btn btn-ghost" onclick="backToPrompt()">← Edit</button>
+          <button class="btn btn-primary" id="po-confirm-btn" onclick="confirmReviewedOrder()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+            Confirm &amp; Place Order
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -1468,6 +1520,8 @@ function closePromptOverlay(){
   const ov = document.getElementById('prompt-overlay');
   ov.classList.remove('open');
   document.removeEventListener('keydown', _overlayEsc);
+  // Reset to step 1
+  backToPrompt();
 }
 
 function _overlayEsc(e){ if(e.key==='Escape') closePromptOverlay(); }
@@ -1475,6 +1529,66 @@ function _overlayEsc(e){ if(e.key==='Escape') closePromptOverlay(); }
 function fillOverlayTemplate(){
   document.getElementById('po-prompt').value = PROMPT_TEMPLATE;
   document.getElementById('po-prompt').focus();
+}
+
+let _parsedReview = null;
+let _parsedProductReview = null;
+
+function backToPrompt(){
+  document.getElementById('po-review').style.display = 'none';
+  document.getElementById('po-input').style.display = 'block';
+}
+
+function showPoReview(parsed, product){
+  const rows = [
+    {label:'Product',      value: product.emoji + ' ' + product.name, full: true},
+    {label:'SKU',          value: product.sku},
+    {label:'Price',        value: fmt(product.price)},
+    {label:'Customer',     value: parsed.customer_name || '—'},
+    {label:'Email',        value: parsed.email || '—'},
+    {label:'Phone',        value: parsed.phone || '—'},
+    {label:'Payment',      value: parsed.payment_method || 'UPI'},
+    {label:'Address',      value: [parsed.address, parsed.city, parsed.state, parsed.pincode].filter(Boolean).join(', ') || '—', full: true},
+  ];
+  const grid = document.getElementById('po-review-grid');
+  grid.innerHTML = rows.map(r =>
+    `<div class="po-review-item${r.full?' full':''}">
+       <div class="po-review-label">${r.label}</div>
+       <div class="po-review-value">${r.value}</div>
+     </div>`
+  ).join('');
+  document.getElementById('po-input').style.display = 'none';
+  document.getElementById('po-review').style.display = 'block';
+}
+
+function confirmReviewedOrder(){
+  if(!_parsedReview || !_parsedProductReview) return;
+  const parsed = _parsedReview;
+  const product = _parsedProductReview;
+
+  const av = document.getElementById('co-avatar');
+  av.textContent = product.emoji; av.style.background = product.bg;
+  document.getElementById('co-name').textContent  = product.name;
+  document.getElementById('co-sku').textContent   = product.sku;
+  document.getElementById('co-price').textContent = fmt(product.price);
+  document.getElementById('co-footer-price').textContent = fmt(product.price);
+
+  if(parsed.customer_name) document.getElementById('f-name').value  = parsed.customer_name;
+  if(parsed.email)         document.getElementById('f-email').value = parsed.email;
+  if(parsed.phone)         document.getElementById('f-phone').value = parsed.phone;
+  if(parsed.address)       document.getElementById('f-addr').value  = parsed.address;
+  if(parsed.city)          document.getElementById('f-city').value  = parsed.city;
+  if(parsed.state)         document.getElementById('f-state').value = parsed.state;
+  if(parsed.pincode)       document.getElementById('f-pin').value   = parsed.pincode;
+  if(parsed.payment_method){
+    const sel = document.getElementById('f-pay');
+    const opt = [...sel.options].find(o=>o.value===parsed.payment_method);
+    if(opt) sel.value = parsed.payment_method;
+  }
+
+  cur = product;
+  closePromptOverlay();
+  go('checkout');
 }
 
 function setPoStatus(msg, type=''){
@@ -1517,32 +1631,11 @@ async function parseAndOrderOverlay(){
     return;
   }
 
-  setPoStatus('Parsed — filling checkout…','ok');
-  closePromptOverlay();
-
-  // Re-use the existing fillCheckout logic via the inline parseAndOrder pathway
-  // by injecting parsed into the form directly
-  const av = document.getElementById('co-avatar');
-  av.textContent = cur.emoji; av.style.background = cur.bg;
-  document.getElementById('co-name').textContent  = cur.name;
-  document.getElementById('co-sku').textContent   = cur.sku;
-  document.getElementById('co-price').textContent = fmt(cur.price);
-  document.getElementById('co-footer-price').textContent = fmt(cur.price);
-
-  if(parsed.customer_name) document.getElementById('f-name').value  = parsed.customer_name;
-  if(parsed.email)         document.getElementById('f-email').value = parsed.email;
-  if(parsed.phone)         document.getElementById('f-phone').value = parsed.phone;
-  if(parsed.address)       document.getElementById('f-addr').value  = parsed.address;
-  if(parsed.city)          document.getElementById('f-city').value  = parsed.city;
-  if(parsed.state)         document.getElementById('f-state').value = parsed.state;
-  if(parsed.pincode)       document.getElementById('f-pin').value   = parsed.pincode;
-  if(parsed.payment_method){
-    const sel = document.getElementById('f-pay');
-    const opt = [...sel.options].find(o=>o.value===parsed.payment_method);
-    if(opt) sel.value = parsed.payment_method;
-  }
-
-  go('checkout');
+  // Show review step instead of going to checkout directly
+  _parsedReview = parsed;
+  _parsedProductReview = cur;
+  setPoStatus('');
+  showPoReview(parsed, cur);
 
   btn.disabled=false;
   btn.innerHTML=`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg> Process Order`;
@@ -1665,6 +1758,22 @@ async function placeOrder(){
 
     } else if(d.type==='llm_summary'){
       pendingSummary = d.content;
+
+    } else if(d.type==='human_review_required'){
+      showHumanApprovalCard(d.order_id, d.reservation_id);
+      setTraceSub('⏸ Awaiting your approval before charging payment…', 'live');
+
+    } else if(d.type==='human_decision'){
+      finaliseApprovalCard(d.decision);
+      if(d.decision === 'approved'){
+        setTraceSub('✓ Approved — proceeding to charge payment…', 'live');
+      } else {
+        setTraceSub('✕ Rejected — compensating order…', 'fail');
+      }
+
+    } else if(d.type==='human_timeout'){
+      finaliseApprovalCard('rejected');
+      setTraceSub('✕ Review timed out — order rejected', 'fail');
 
     } else if(d.type==='error'){
       addErr(d.message); es.close();
@@ -1881,6 +1990,58 @@ function addErr(msg){
   const div=document.createElement('div');
   div.className='err-box'; div.textContent=msg;
   document.getElementById('trace-list').appendChild(div);
+}
+
+// ── Human approval card ───────────────────────────────
+let _approvalCardEl = null;
+
+function showHumanApprovalCard(orderId, reservationId){
+  removeSkeleton();
+  const card = document.createElement('div');
+  card.className = 'approval-card';
+  card.id = 'approval-card';
+  card.innerHTML = `
+    <div class="approval-card-title">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      Human Approval Required
+    </div>
+    <div class="approval-card-body">
+      Stock reserved successfully (${reservationId || 'ID pending'}).<br>
+      Approve to proceed with charging payment, or reject to cancel and release stock.
+    </div>
+    <div class="approval-btns">
+      <button class="btn-approve" id="btn-approve" onclick="humanDecide('${orderId}','approved')">✓ Approve Charge</button>
+      <button class="btn-reject" id="btn-reject" onclick="humanDecide('${orderId}','rejected')">✕ Reject Order</button>
+    </div>`;
+  document.getElementById('trace-list').appendChild(card);
+  _approvalCardEl = card;
+  card.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+async function humanDecide(orderId, decision){
+  const approveBtn = document.getElementById('btn-approve');
+  const rejectBtn  = document.getElementById('btn-reject');
+  if(approveBtn) approveBtn.disabled = true;
+  if(rejectBtn)  rejectBtn.disabled  = true;
+
+  try {
+    await fetch(`${API}/api/orders/${orderId}/resume`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({decision})
+    });
+  } catch(e) {
+    console.error('Resume failed', e);
+  }
+}
+
+function finaliseApprovalCard(decision){
+  if(!_approvalCardEl) return;
+  const btnsEl = _approvalCardEl.querySelector('.approval-btns');
+  if(btnsEl){
+    const ok = decision === 'approved';
+    btnsEl.innerHTML = `<div class="approval-decided ${ok?'ok':'rej'}">${ok ? '✓ Approved — payment proceeding' : '✕ Rejected — rolling back order'}</div>`;
+  }
+  _approvalCardEl = null;
 }
 
 renderGrid();

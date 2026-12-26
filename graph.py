@@ -14,6 +14,8 @@ import asyncio, os
 from langchain_core.tools import tool
 from langchain_core.messages import SystemMessage
 from langgraph.prebuilt import create_react_agent
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.types import interrupt
 from dotenv import load_dotenv
 import httpx
 
@@ -139,6 +141,18 @@ async def send_confirmation(order_id: str, email: str) -> str:
 
 
 @tool
+async def request_human_approval(order_id: str, reservation_id: str) -> str:
+    """
+    Pause and request human approval before charging the customer.
+    Call this AFTER reserve_stock returns SUCCESS, BEFORE charge_payment.
+    Pass the reservation_id from the reserve_stock result.
+    Returns 'approved' or 'rejected'.
+    """
+    decision = interrupt({"order_id": order_id, "reservation_id": reservation_id})
+    return decision
+
+
+@tool
 async def compensate_order(order_id: str) -> str:
     """
     Rollback the order: refund payment (if charged) and release stock (if reserved).
@@ -162,32 +176,36 @@ async def compensate_order(order_id: str) -> str:
 #  Agent setup
 # ══════════════════════════════════════════════════════════════════════════════
 
-TOOLS = [reserve_stock, charge_payment, create_shipment, send_confirmation, compensate_order]
+TOOLS = [reserve_stock, request_human_approval, charge_payment, create_shipment, send_confirmation, compensate_order]
 
 _no_think = "/no_think\n" if _provider != "groq" else ""
 SYSTEM_PROMPT = f"""{_no_think}You are an order fulfilment agent. You MUST call tools in this exact sequence:
 
-1. reserve_stock   → wait for result
-2. charge_payment  → wait for result  (ONLY if step 1 returned SUCCESS)
-3. create_shipment → wait for result  (ONLY if step 2 returned SUCCESS)
-4. send_confirmation → wait for result (ONLY if step 3 returned SUCCESS)
+1. reserve_stock            → wait for result
+2. request_human_approval   → call after reserve_stock SUCCESS, passing order_id and the reservation_id
+3. charge_payment           → ONLY if step 2 returned 'approved'; if 'rejected', call compensate_order instead
+4. create_shipment          → ONLY if step 3 returned SUCCESS
+5. send_confirmation        → ONLY if step 4 returned SUCCESS
 
-If ANY tool returns FAILED:
+If ANY tool returns FAILED or if request_human_approval returns 'rejected':
 - Call compensate_order ONCE, then write your summary.
 
 STRICT RULES:
 - Call ONE tool at a time. Wait for its result before calling the next.
-- Do NOT write your final summary until after step 4 (or after compensate_order).
+- Do NOT write your final summary until after step 5 (or after compensate_order).
 - Do NOT skip any step. Do NOT assume a step succeeded without calling it.
 - Each tool handles retries internally — never call the same tool twice.
+- For request_human_approval: extract the reservation_id value from the reserve_stock result string.
 
 After all tools are done, write ONE sentence: what happened and whether the order is complete.
 """
 
+checkpointer = MemorySaver()
 agent = create_react_agent(
     llm,
     TOOLS,
     prompt=SystemMessage(content=SYSTEM_PROMPT),
+    checkpointer=checkpointer,
 )
 
 
