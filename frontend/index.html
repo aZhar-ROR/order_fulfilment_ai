@@ -806,11 +806,254 @@ header{
 .approval-decided{font-size:13px;font-weight:600;padding:4px 0}
 .approval-decided.ok{color:var(--green-lt)}
 .approval-decided.rej{color:var(--red-lt)}
+
+/* ════════════════════════════════════════
+   SIDEBAR NAV
+════════════════════════════════════════ */
+.app-sidebar{
+  position:fixed;left:0;top:0;bottom:0;
+  width:200px;background:var(--surface);
+  border-right:1px solid var(--border);
+  z-index:100;display:flex;flex-direction:column;
+  overflow-y:auto;
+}
+.sb-brand{
+  padding:18px 20px 16px;
+  border-bottom:1px solid var(--border);
+  display:flex;flex-direction:column;gap:6px;
+  flex-shrink:0;
+}
+.sb-brand-row{display:flex;align-items:center;gap:8px}
+.sb-brand-icon{
+  width:26px;height:26px;border-radius:7px;background:var(--indigo);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.sb-brand-name{font-size:15px;font-weight:700;letter-spacing:-.01em}
+.sb-brand-sub{font-size:10px;color:var(--text3);font-weight:500;letter-spacing:.01em}
+.sb-section{
+  font-size:10px;font-weight:700;letter-spacing:.07em;
+  color:var(--text3);text-transform:uppercase;
+  padding:14px 20px 4px;flex-shrink:0;
+}
+.sb-item{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 16px 9px 20px;
+  color:var(--text2);font-size:13px;font-weight:500;
+  cursor:pointer;transition:all .15s;
+  border-left:2px solid transparent;
+  user-select:none;flex-shrink:0;
+}
+.sb-item:hover{background:var(--surface2);color:var(--text)}
+.sb-item.active{
+  color:var(--indigo-lt);background:var(--indigo-dim);
+  border-left-color:var(--indigo);font-weight:600;
+}
+.sb-item svg{flex-shrink:0;opacity:.7}
+.sb-item.active svg{opacity:1}
+.sb-badge{
+  margin-left:auto;font-size:10px;padding:2px 6px;
+  border-radius:20px;font-weight:700;
+  background:var(--red-dim);color:var(--red-lt);
+  border:1px solid rgba(239,68,68,.3);
+}
+.sb-spacer{flex:1}
+.sb-version{
+  padding:12px 20px;font-size:10px;color:var(--text3);
+  border-top:1px solid var(--border);font-family:var(--mono);
+  letter-spacing:.04em;
+}
+
+/* All screens shift right for sidebar */
+.screen{margin-left:200px}
+
+/* ════════════════════════════════════════
+   ADMIN SCREENS — shared utilities
+════════════════════════════════════════ */
+.adm-wrap{max-width:1200px;margin:0 auto;padding:32px}
+.adm-head{margin-bottom:24px;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.adm-title{font-size:22px;font-weight:700;letter-spacing:-.3px}
+.adm-sub{font-size:13px;color:var(--text2);margin-top:5px}
+.adm-refresh{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:12px;color:var(--text2);
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--rs);padding:7px 14px;cursor:pointer;
+  transition:all .15s;white-space:nowrap;flex-shrink:0;font-family:inherit;
+}
+.adm-refresh:hover{color:var(--text);border-color:var(--border2)}
+.adm-refresh svg{transition:transform .4s}
+.adm-refresh.spinning svg{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.adm-last-updated{font-size:11px;color:var(--text3);margin-top:3px}
+
+/* Data table */
+.data-table{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);overflow:hidden;
+}
+.data-table table{width:100%;border-collapse:collapse}
+.data-table th{
+  font-size:11px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.06em;color:var(--text3);
+  padding:11px 16px;border-bottom:1px solid var(--border);
+  background:var(--surface2);text-align:left;white-space:nowrap;
+}
+.data-table td{
+  padding:12px 16px;border-bottom:1px solid var(--border);
+  font-size:13px;vertical-align:middle;
+}
+.data-table tr:last-child td{border-bottom:none}
+.data-table tbody tr:hover td{background:rgba(99,102,241,.04);cursor:pointer}
+.dt-mono{font-family:var(--mono);font-size:12px;color:var(--indigo-lt)}
+.dt-time{font-size:12px;color:var(--text3)}
+.dt-amount{font-size:13px;font-weight:600;color:var(--text)}
+.dt-steps{display:flex;gap:3px;flex-wrap:wrap}
+.dt-step{
+  font-size:9px;padding:2px 6px;border-radius:4px;
+  font-weight:600;font-family:var(--mono);
+  background:var(--surface2);color:var(--text3);
+  border:1px solid var(--border);
+}
+.dt-step.ok{background:var(--green-dim);color:var(--green-lt);border-color:rgba(34,197,94,.2)}
+.dt-step.fail{background:var(--red-dim);color:var(--red-lt);border-color:rgba(239,68,68,.2)}
+.dt-step.roll{background:var(--amber-dim);color:var(--amber-lt);border-color:rgba(245,158,11,.2)}
+.dt-empty{
+  padding:56px 32px;text-align:center;
+  color:var(--text3);font-size:14px;
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+}
+.dt-empty-icon{font-size:36px;opacity:.4}
+.dt-empty-title{font-weight:600;color:var(--text2)}
+.dt-empty-sub{font-size:12px}
+
+/* Status badge (reusable) */
+.status-pill{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:3px 10px;border-radius:20px;
+  font-size:11px;font-weight:600;letter-spacing:.02em;
+  white-space:nowrap;
+}
+.status-pill.fulfilled{background:var(--green-dim);color:var(--green-lt)}
+.status-pill.dead_lettered{background:var(--red-dim);color:var(--red-lt)}
+.status-pill.in_progress{background:var(--indigo-dim);color:var(--indigo-lt);animation:badge-pulse 1.4s infinite}
+
+/* ════════════════════════════════════════
+   SCREEN 5 — DEAD LETTERS
+════════════════════════════════════════ */
+.dl-list{display:flex;flex-direction:column;gap:14px}
+.dl-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);overflow:hidden;transition:border-color .2s;
+}
+.dl-card:hover{border-color:var(--border2)}
+.dl-card-top{padding:20px 24px;display:flex;align-items:flex-start;gap:16px}
+.dl-icon{
+  width:38px;height:38px;border-radius:10px;
+  background:var(--red-dim);border:1px solid rgba(239,68,68,.3);
+  display:flex;align-items:center;justify-content:center;
+  color:var(--red-lt);flex-shrink:0;
+}
+.dl-info{flex:1;min-width:0}
+.dl-id{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--indigo-lt);margin-bottom:5px}
+.dl-reason{
+  font-size:13px;color:var(--text2);margin-bottom:10px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.dl-meta{display:flex;gap:16px;flex-wrap:wrap}
+.dl-meta-item{font-size:11px;color:var(--text3);display:flex;align-items:center;gap:4px}
+.dl-meta-item strong{color:var(--text2);font-weight:600}
+.dl-actions{
+  padding:12px 24px;border-top:1px solid var(--border);background:var(--surface2);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+}
+.dl-trail{display:flex;gap:3px;align-items:center;flex-wrap:wrap}
+.dl-pill{font-size:10px;padding:2px 8px;border-radius:4px;font-family:var(--mono);font-weight:600}
+.dl-pill.ok{background:var(--green-dim);color:var(--green-lt)}
+.dl-pill.fail{background:var(--red-dim);color:var(--red-lt)}
+.dl-pill.pending{background:var(--surface);color:var(--text3);border:1px solid var(--border)}
+.dl-arrow{font-size:11px;color:var(--border2)}
+.btn-retry{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 14px;
+  border-radius:var(--rs);background:var(--indigo-dim);color:var(--indigo-lt);
+  border:1px solid rgba(99,102,241,.3);font-size:12px;font-weight:600;
+  cursor:pointer;transition:all .15s;font-family:inherit;white-space:nowrap;
+}
+.btn-retry:hover{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+.btn-retry:disabled{opacity:.5;cursor:not-allowed}
+
+/* ════════════════════════════════════════
+   SCREEN 6 — STATS
+════════════════════════════════════════ */
+.stats-cards{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
+  gap:14px;margin-bottom:28px;
+}
+.stat-big{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:22px 24px;
+  display:flex;flex-direction:column;gap:4px;
+}
+.stb-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text3)}
+.stb-val{font-size:40px;font-weight:700;letter-spacing:-.04em;line-height:1.1;margin:4px 0 2px}
+.stb-sub{font-size:12px;color:var(--text3)}
+.stb-bar{height:4px;border-radius:4px;background:var(--border);margin-top:14px;overflow:hidden}
+.stb-fill{height:100%;border-radius:4px;transition:width .6s ease;background:var(--indigo)}
+
+.rate-panel{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:24px;
+}
+.rate-title{font-size:15px;font-weight:600;margin-bottom:18px}
+.rate-row{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.rate-row:last-child{margin-bottom:0}
+.rate-label{font-size:12px;color:var(--text2);min-width:110px;flex-shrink:0}
+.rate-bar-wrap{flex:1;height:8px;background:var(--border2);border-radius:8px;overflow:hidden}
+.rate-bar-inner{height:100%;border-radius:8px;transition:width .6s ease}
+.rate-pct{font-size:13px;font-weight:700;min-width:40px;text-align:right}
 </style>
 </head>
 <body>
 
 <script>window.API_URL = '';</script>
+
+<!-- ══════════════════════════════════════
+     SIDEBAR NAV (persistent)
+══════════════════════════════════════ -->
+<nav class="app-sidebar">
+  <div class="sb-brand">
+    <div class="sb-brand-row">
+      <div class="sb-brand-icon">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H14a4 4 0 0 1 4 4v5.5"/></svg>
+      </div>
+      <span class="sb-brand-name">OrderFlow</span>
+    </div>
+    <div class="sb-brand-sub">AI Fulfilment Demo</div>
+  </div>
+
+  <div class="sb-section">Shop</div>
+  <div class="sb-item active" id="nav-products" onclick="go('products')">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+    Products
+  </div>
+
+  <div class="sb-section">Monitoring</div>
+  <div class="sb-item" id="nav-orders" onclick="go('orders')">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+    All Orders
+  </div>
+  <div class="sb-item" id="nav-dead-letters" onclick="go('dead-letters')">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    Dead Letters
+    <span class="sb-badge" id="nav-dl-badge" style="display:none">0</span>
+  </div>
+  <div class="sb-item" id="nav-stats" onclick="go('stats')">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+    Stats
+  </div>
+
+  <div class="sb-spacer"></div>
+  <div class="sb-version">Qwen3 · ReAct Agent</div>
+</nav>
 
 <!-- ══════════════════════════════════════
      SCREEN 1 — PRODUCTS
@@ -1159,6 +1402,134 @@ header{
           <div class="info-title">References</div>
           <dl class="info-dl" id="refs-dl"></dl>
         </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     SCREEN 4 — ALL ORDERS
+══════════════════════════════════════ -->
+<div id="screen-orders" class="screen">
+  <header>
+    <div class="brand-row">
+      <div class="brand-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H14a4 4 0 0 1 4 4v5.5"/></svg>
+      </div>
+      <span class="brand-name">OrderFlow</span>
+      <span class="brand-sep">/</span>
+      <span class="brand-sub">All Orders</span>
+    </div>
+    <button class="adm-refresh" id="refresh-orders" onclick="loadOrders()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+      Refresh
+    </button>
+  </header>
+  <div class="adm-wrap">
+    <div class="adm-head">
+      <div>
+        <div class="adm-title">All Orders</div>
+        <div class="adm-sub" id="orders-sub">Loading…</div>
+      </div>
+    </div>
+    <div class="data-table" id="orders-table">
+      <div class="dt-empty">
+        <div class="dt-empty-icon">📋</div>
+        <div class="dt-empty-title">Loading orders…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     SCREEN 5 — DEAD LETTERS
+══════════════════════════════════════ -->
+<div id="screen-dead-letters" class="screen">
+  <header>
+    <div class="brand-row">
+      <div class="brand-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H14a4 4 0 0 1 4 4v5.5"/></svg>
+      </div>
+      <span class="brand-name">OrderFlow</span>
+      <span class="brand-sep">/</span>
+      <span class="brand-sub">Dead Letters</span>
+    </div>
+    <button class="adm-refresh" id="refresh-dl" onclick="loadDeadLetters()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+      Refresh
+    </button>
+  </header>
+  <div class="adm-wrap">
+    <div class="adm-head">
+      <div>
+        <div class="adm-title">Dead Letter Queue</div>
+        <div class="adm-sub" id="dl-sub">Orders that failed all retries and were compensated</div>
+      </div>
+    </div>
+    <div class="dl-list" id="dl-list">
+      <div class="dt-empty">
+        <div class="dt-empty-icon">⚠️</div>
+        <div class="dt-empty-title">Loading…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     SCREEN 6 — STATS
+══════════════════════════════════════ -->
+<div id="screen-stats" class="screen">
+  <header>
+    <div class="brand-row">
+      <div class="brand-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H14a4 4 0 0 1 4 4v5.5"/></svg>
+      </div>
+      <span class="brand-name">OrderFlow</span>
+      <span class="brand-sep">/</span>
+      <span class="brand-sub">Stats</span>
+    </div>
+    <button class="adm-refresh" id="refresh-stats" onclick="loadStats()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+      Refresh
+    </button>
+  </header>
+  <div class="adm-wrap">
+    <div class="adm-head">
+      <div>
+        <div class="adm-title">Stats Dashboard</div>
+        <div class="adm-sub" id="stats-sub">Order counts by final state</div>
+      </div>
+    </div>
+    <div class="stats-cards">
+      <div class="stat-big">
+        <div class="stb-label">Total Orders</div>
+        <div class="stb-val" id="stat-total">—</div>
+        <div class="stb-sub" id="stat-total-sub">All time</div>
+        <div class="stb-bar"><div class="stb-fill" id="bar-total" style="width:0;background:var(--indigo)"></div></div>
+      </div>
+      <div class="stat-big">
+        <div class="stb-label">Fulfilled</div>
+        <div class="stb-val" style="color:var(--green-lt)" id="stat-fulfilled">—</div>
+        <div class="stb-sub" id="stat-fulfilled-sub">Success rate</div>
+        <div class="stb-bar"><div class="stb-fill" id="bar-fulfilled" style="width:0;background:var(--green)"></div></div>
+      </div>
+      <div class="stat-big">
+        <div class="stb-label">Dead-Lettered</div>
+        <div class="stb-val" style="color:var(--red-lt)" id="stat-dead">—</div>
+        <div class="stb-sub" id="stat-dead-sub">Failure rate</div>
+        <div class="stb-bar"><div class="stb-fill" id="bar-dead" style="width:0;background:var(--red)"></div></div>
+      </div>
+      <div class="stat-big">
+        <div class="stb-label">In Progress</div>
+        <div class="stb-val" style="color:var(--amber-lt)" id="stat-proc">—</div>
+        <div class="stb-sub" id="stat-proc-sub">Currently running</div>
+        <div class="stb-bar"><div class="stb-fill" id="bar-proc" style="width:0;background:var(--amber)"></div></div>
+      </div>
+    </div>
+    <div class="rate-panel">
+      <div class="rate-title">Outcome Breakdown</div>
+      <div id="stats-rates">
+        <div style="color:var(--text3);font-size:13px">No data yet</div>
       </div>
     </div>
   </div>
@@ -1528,9 +1899,19 @@ function go(name){
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById('screen-'+name).classList.add('active');
   window.scrollTo(0,0);
-  // Show FAB only on products screen
+  // FAB only on products screen
   const fab = document.getElementById('prompt-fab');
   if(fab) fab.style.display = (name === 'products') ? '' : 'none';
+  // Nav highlight — checkout/order stays under "products"
+  const navMap = {products:'products',checkout:'products',order:'products',
+                  orders:'orders','dead-letters':'dead-letters',stats:'stats'};
+  document.querySelectorAll('.sb-item').forEach(el=>el.classList.remove('active'));
+  const navEl = document.getElementById('nav-'+(navMap[name]||name));
+  if(navEl) navEl.classList.add('active');
+  // Auto-load data for admin screens
+  if(name==='orders')       loadOrders();
+  if(name==='dead-letters') loadDeadLetters();
+  if(name==='stats')        loadStats();
 }
 
 function openPromptOverlay(){
@@ -2118,6 +2499,215 @@ function finaliseApprovalCard(decision){
     btnsEl.innerHTML = `<div class="approval-decided ${ok?'ok':'rej'}">${ok ? '✓ Approved — payment proceeding' : '✕ Rejected — rolling back order'}</div>`;
   }
   _approvalCardEl = null;
+}
+
+// ── Admin screens helpers ─────────────────────────────
+
+function fmtDate(ts){
+  if(!ts) return '—';
+  const d = new Date(ts * 1000);
+  return d.toLocaleString('en-IN', {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+}
+
+function statusPill(status){
+  const labels = {fulfilled:'Fulfilled',dead_lettered:'Dead-Lettered',in_progress:'Processing'};
+  return `<span class="status-pill ${status}">${labels[status]||status}</span>`;
+}
+
+// ── All Orders ────────────────────────────────────────
+
+async function loadOrders(){
+  const btn = document.getElementById('refresh-orders');
+  if(btn) btn.classList.add('spinning');
+  try{
+    const r = await fetch(`${API}/api/orders`);
+    if(!r.ok) throw new Error(`HTTP ${r.status}`);
+    const data = await r.json();
+    const items = data.items || (Array.isArray(data)?data:[]);
+    renderOrders(items);
+    const sub = document.getElementById('orders-sub');
+    if(sub) sub.textContent = `${items.length} order${items.length!==1?'s':''} total · updated just now`;
+  }catch(e){
+    const tbl = document.getElementById('orders-table');
+    if(tbl) tbl.innerHTML = `<div class="dt-empty"><div class="dt-empty-icon">⚠️</div><div class="dt-empty-title">Could not load</div><div class="dt-empty-sub">${e.message}</div></div>`;
+  }finally{
+    if(btn) btn.classList.remove('spinning');
+  }
+}
+
+const STEP_ABBR = {reserve_stock:'Rsv',charge_payment:'Chg',create_shipment:'Ship',send_confirmation:'Cnf',compensate_order:'Rlbk',dead_letter:'DL'};
+
+function renderOrders(items){
+  const tbl = document.getElementById('orders-table');
+  if(!items||items.length===0){
+    tbl.innerHTML=`<div class="dt-empty"><div class="dt-empty-icon">📋</div><div class="dt-empty-title">No orders yet</div><div class="dt-empty-sub">Place an order from Products to see it here</div></div>`;
+    return;
+  }
+  const rows = items.map(o=>{
+    const steps = (o.steps||[]).map(s=>{
+      const cls = s.status==='done'?'ok':s.status==='failed'?'fail':'roll';
+      return `<span class="dt-step ${cls}">${STEP_ABBR[s.step]||s.step}</span>`;
+    }).join('');
+    return `<tr onclick="viewOrder('${o.order_id}')">
+      <td><span class="dt-mono">${o.order_id}</span></td>
+      <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${o.customer_name||'—'}</td>
+      <td><span style="font-family:var(--mono);font-size:11px;color:var(--text3)">${o.sku||'—'}</span></td>
+      <td class="dt-amount">${o.amount?'₹'+Number(o.amount).toLocaleString('en-IN'):'—'}</td>
+      <td>${statusPill(o.status)}</td>
+      <td><div class="dt-steps">${steps||'<span style="color:var(--text3);font-size:11px">—</span>'}</div></td>
+      <td class="dt-time">${fmtDate(o.created_at)}</td>
+    </tr>`;
+  }).join('');
+  tbl.innerHTML=`<table>
+    <thead><tr>
+      <th>Order ID</th><th>Customer</th><th>SKU</th>
+      <th>Amount</th><th>Status</th><th>Steps</th><th>Created</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+function viewOrder(orderId){
+  document.getElementById('ord-id').textContent = orderId;
+  document.getElementById('hdr-sub').textContent = 'History';
+  go('order');
+}
+
+// ── Dead Letters ──────────────────────────────────────
+
+const HAPPY_STEP_KEYS=['reserve_stock','charge_payment','create_shipment','send_confirmation'];
+const STEP_SHORT={reserve_stock:'Reserve',charge_payment:'Charge',create_shipment:'Shipment',send_confirmation:'Confirm'};
+
+async function loadDeadLetters(){
+  const btn = document.getElementById('refresh-dl');
+  if(btn) btn.classList.add('spinning');
+  try{
+    const r = await fetch(`${API}/api/dead-letters`);
+    if(!r.ok) throw new Error(`HTTP ${r.status}`);
+    const data = await r.json();
+    const items = data.items || (Array.isArray(data)?data:[]);
+    renderDeadLetters(items);
+    const count = items.length;
+    const badge = document.getElementById('nav-dl-badge');
+    if(badge){ badge.textContent=count; badge.style.display=count>0?'':'none'; }
+    const sub = document.getElementById('dl-sub');
+    if(sub) sub.textContent = count===0
+      ? 'No dead-lettered orders — all clear!'
+      : `${count} order${count!==1?'s':''} failed — click Retry to re-queue`;
+  }catch(e){
+    const list = document.getElementById('dl-list');
+    if(list) list.innerHTML=`<div class="dt-empty"><div class="dt-empty-icon">⚠️</div><div class="dt-empty-title">Could not load</div><div class="dt-empty-sub">${e.message}</div></div>`;
+  }finally{
+    if(btn) btn.classList.remove('spinning');
+  }
+}
+
+function renderDeadLetters(items){
+  const list = document.getElementById('dl-list');
+  if(!items||items.length===0){
+    list.innerHTML=`<div class="dt-empty" style="padding:56px 32px"><div class="dt-empty-icon">✓</div><div class="dt-empty-title">Dead letter queue is empty</div><div class="dt-empty-sub">All orders completed or in progress</div></div>`;
+    return;
+  }
+  list.innerHTML = items.map(dl=>{
+    const done = dl.steps_completed || (dl.steps||[]).filter(s=>s.status==='done').map(s=>s.step);
+    const fail = dl.failing_step;
+    const trail = HAPPY_STEP_KEYS.map(k=>{
+      const cls = k===fail?'fail':done.includes(k)?'ok':'pending';
+      return `<span class="dl-pill ${cls}">${STEP_SHORT[k]}</span>`;
+    }).join('<span class="dl-arrow">›</span>');
+    return `<div class="dl-card">
+      <div class="dl-card-top">
+        <div class="dl-icon">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <div class="dl-info">
+          <div class="dl-id">${dl.order_id}</div>
+          <div class="dl-reason">${dl.reason||'No reason recorded'}</div>
+          <div class="dl-meta">
+            ${dl.customer_name?`<span class="dl-meta-item"><strong>${dl.customer_name}</strong></span>`:''}
+            ${dl.sku?`<span class="dl-meta-item">SKU <strong>${dl.sku}</strong></span>`:''}
+            ${dl.amount?`<span class="dl-meta-item">Amount <strong>₹${Number(dl.amount).toLocaleString('en-IN')}</strong></span>`:''}
+            ${dl.failing_step?`<span class="dl-meta-item">Failed at <strong>${dl.failing_step}</strong></span>`:''}
+            <span class="dl-meta-item">${fmtDate(dl.dead_lettered_at||dl.timestamp)}</span>
+          </div>
+        </div>
+      </div>
+      <div class="dl-actions">
+        <div class="dl-trail">${trail}</div>
+        <button class="btn-retry" onclick="retryOrder('${dl.order_id}',this)">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+          Retry
+        </button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function retryOrder(orderId, btn){
+  btn.disabled=true; btn.textContent='…';
+  try{
+    const r = await fetch(`${API}/api/dead-letters/${orderId}/retry`,{method:'POST'});
+    if(!r.ok) throw new Error(`HTTP ${r.status}`);
+    btn.innerHTML='✓ Queued';
+    btn.style.cssText='background:var(--green-dim);color:var(--green-lt);border-color:rgba(34,197,94,.3)';
+    setTimeout(()=>loadDeadLetters(), 1200);
+  }catch(e){
+    btn.innerHTML='✕ Failed'; btn.style.color='var(--red-lt)';
+    setTimeout(()=>{ btn.disabled=false; btn.innerHTML='Retry'; btn.style.cssText=''; }, 2200);
+  }
+}
+
+// ── Stats ─────────────────────────────────────────────
+
+async function loadStats(){
+  const btn = document.getElementById('refresh-stats');
+  if(btn) btn.classList.add('spinning');
+  try{
+    const r = await fetch(`${API}/api/stats`);
+    if(!r.ok) throw new Error(`HTTP ${r.status}`);
+    const d = await r.json();
+    renderStats(d);
+    const sub = document.getElementById('stats-sub');
+    if(sub) sub.textContent = `Order counts by final state · updated just now`;
+  }catch(e){
+    console.error('Stats error',e);
+  }finally{
+    if(btn) btn.classList.remove('spinning');
+  }
+}
+
+function renderStats(d){
+  const total=d.total||0, ful=d.fulfilled||0, dead=d.dead_lettered||0, proc=d.in_progress||0;
+  const pct=n=>total>0?Math.round(n/total*100):0;
+  const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+  const setW=(id,p)=>{const el=document.getElementById(id);if(el)el.style.width=p+'%';};
+  set('stat-total',total);
+  set('stat-fulfilled',ful);
+  set('stat-dead',dead);
+  set('stat-proc',proc);
+  set('stat-total-sub','All orders placed');
+  set('stat-fulfilled-sub',total>0?`${pct(ful)}% success rate`:'No orders yet');
+  set('stat-dead-sub',total>0?`${pct(dead)}% failure rate`:'—');
+  set('stat-proc-sub',proc>0?`${proc} running now`:'None running');
+  setW('bar-total',100); setW('bar-fulfilled',pct(ful));
+  setW('bar-dead',pct(dead)); setW('bar-proc',pct(proc));
+  const rp = document.getElementById('stats-rates');
+  if(rp && total>0){
+    rp.innerHTML=[
+      ['Fulfilled', ful, 'var(--green)'],
+      ['Dead-Lettered', dead, 'var(--red)'],
+      ['In Progress', proc, 'var(--amber)'],
+    ].map(([label,n,col])=>{
+      const p=pct(n);
+      return `<div class="rate-row">
+        <span class="rate-label">${label}</span>
+        <div class="rate-bar-wrap"><div class="rate-bar-inner" style="width:${p}%;background:${col}"></div></div>
+        <span class="rate-pct" style="color:${col}">${p}%</span>
+      </div>`;
+    }).join('');
+  } else if(rp){
+    rp.innerHTML=`<div style="color:var(--text3);font-size:13px">No orders yet — place one from Products</div>`;
+  }
 }
 
 renderGrid();

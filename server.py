@@ -38,6 +38,9 @@ _agent = None
 async def lifespan(app: FastAPI):
     global _agent
     db_url = os.getenv("DATABASE_URL", "")
+    # Render (and Heroku) emit postgres:// but psycopg3 needs postgresql://
+    if db_url.startswith("postgres://"):
+        db_url = "postgresql://" + db_url[len("postgres://"):]
 
     if db_url:
         try:
@@ -350,6 +353,14 @@ async def stream_order(order_id: str):
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
+
+
+@app.get("/api/orders")
+async def list_orders():
+    return {
+        "count": len(store._orders),
+        "items": sorted(store._orders.values(), key=lambda o: o["created_at"], reverse=True),
+    }
 
 
 @app.get("/api/orders/{order_id}")

@@ -1,29 +1,28 @@
-# Core agent stack
+# ── Core agent stack ──────────────────────────────────────────────────────────
 langgraph>=0.2.0
 langchain>=0.2.0
 langchain-core>=0.2.0
 
-# Persistent checkpointers
-langgraph-checkpoint-postgres  # AsyncPostgresSaver (production, Railway)
-psycopg[binary,pool]>=3.1.5    # psycopg3 driver for postgres checkpointer
-langgraph-checkpoint-sqlite    # SqliteSaver (local dev fallback)
+# ── Persistent checkpointers ──────────────────────────────────────────────────
+langgraph-checkpoint-postgres   # AsyncPostgresSaver (Render / any Postgres)
+psycopg[binary,pool]>=3.1.5     # psycopg3 driver
+langgraph-checkpoint-sqlite     # AsyncSqliteSaver (local fallback)
 
-# LLM providers (install what you need)
-langchain-groq>=0.1.9        # for AI_PROVIDER=groq
-langchain-ollama>=0.1.3      # for AI_PROVIDER=ollama
+# ── LLM providers ─────────────────────────────────────────────────────────────
+langchain-groq>=0.1.9           # AI_PROVIDER=groq (default)
+# langchain-ollama>=0.1.3       # AI_PROVIDER=ollama (local only, uncomment if needed)
 
-# Web server (server.py)
+# ── Web server ────────────────────────────────────────────────────────────────
 fastapi>=0.111.0
 uvicorn[standard]>=0.30.0
 
-# HTTP client (async, used in graph nodes)
+# ── HTTP client ───────────────────────────────────────────────────────────────
 httpx>=0.27.0
 
-# Utilities
+# ── Utilities ─────────────────────────────────────────────────────────────────
 python-dotenv>=1.0.0
 pydantic>=2.0.0
 
-# Testing
+# ── Testing ───────────────────────────────────────────────────────────────────
 pytest>=8.0.0
 pytest-asyncio>=0.23.0
-httpx>=0.27.0  # already above, but needed for AsyncClient in tests
