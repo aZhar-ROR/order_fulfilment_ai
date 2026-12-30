@@ -49,6 +49,25 @@ def finish_step(order_id: str, tool: str, result: str):
             return
 
 
+def reset_for_retry(order_id: str, data: dict):
+    """Reset an existing order for a retry run without touching the total count."""
+    if order_id not in _orders:
+        return
+    old_status = _orders[order_id].get("status")
+    if old_status == "fulfilled":
+        _stats["fulfilled"] = max(0, _stats["fulfilled"] - 1)
+    elif old_status == "dead_lettered":
+        _stats["dead_lettered"] = max(0, _stats["dead_lettered"] - 1)
+    created_at = _orders[order_id].get("created_at", time.time())
+    _orders[order_id] = {
+        "order_id": order_id,
+        "status": "in_progress",
+        "created_at": created_at,
+        "steps": [],
+        **data,
+    }
+
+
 def finish_order(order_id: str, fulfilled: bool):
     if order_id not in _orders:
         return

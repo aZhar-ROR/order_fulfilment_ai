@@ -237,7 +237,10 @@ async def stream_order(order_id: str):
     }
 
     _done.pop(order_id, None)
-    store.init_order(order_id, order)
+    if order_id in store._orders:
+        store.reset_for_retry(order_id, order)
+    else:
+        store.init_order(order_id, order)
 
     agent_input = build_messages(order)
     config = {"configurable": {"thread_id": order_id}}
