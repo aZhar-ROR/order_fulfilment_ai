@@ -179,8 +179,11 @@ async def dead_letter(order_id: str, failing_step: str, reason: str) -> str:
     Record a permanently failed order for human review.
     Call AFTER compensate_order completes. Pass the step name that caused failure.
     """
-    store.record_dead_letter(order_id, failing_step, reason)
+    # store.record_dead_letter is called by the SSE generator on tool_end
+    # so the snapshot captures the completed step state
     _done.setdefault(order_id, {})["dead_lettered"] = True
+    _done[order_id]["_dl_failing_step"] = failing_step
+    _done[order_id]["_dl_reason"] = reason
     return f"DEAD_LETTERED order_id={order_id} failing_step={failing_step}"
 
 

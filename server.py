@@ -52,9 +52,9 @@ async def lifespan(app: FastAPI):
             print(f"⚠ Postgres checkpointer failed ({e}), falling back")
 
     try:
-        from langgraph.checkpoint.sqlite import SqliteSaver
+        from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
         db_path = os.getenv("CHECKPOINT_DB", "./checkpoints.db")
-        with SqliteSaver.from_conn_string(db_path) as saver:
+        async with AsyncSqliteSaver.from_conn_string(db_path) as saver:
             _agent = build_agent(saver)
             print(f"✓ SQLite checkpointer ready ({db_path})")
             yield
@@ -262,6 +262,14 @@ async def stream_order(order_id: str):
                 out = event.get("data", {}).get("output", "")
                 result = out.content if hasattr(out, "content") else (out if isinstance(out, str) else str(out))
                 store.finish_step(order_id, name, result)
+                # Record dead-letter now that the step is complete (clean snapshot)
+                if name == "dead_letter":
+                    state = _done.get(order_id, {})
+                    store.record_dead_letter(
+                        order_id,
+                        state.get("_dl_failing_step", "unknown"),
+                        state.get("_dl_reason", ""),
+                    )
                 return sse({"type": "tool_result", "tool": name, "result": result})
             if kind == "on_chat_model_end":
                 out = event.get("data", {}).get("output")
@@ -285,9 +293,10 @@ async def stream_order(order_id: str):
 
         # Detect interrupt (waiting for human approval)
         try:
-            state = _agent.get_state(config)
+            state = await _agent.aget_state(config)
             all_interrupts = [i for task in (state.tasks or []) for i in getattr(task, "interrupts", [])]
-        except Exception:
+        except Exception as _e:
+            print(f"⚠ aget_state failed: {_e}")
             all_interrupts = []
 
         if all_interrupts:
