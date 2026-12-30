@@ -917,6 +917,13 @@ header{
 .dt-step.ok{background:var(--green-dim);color:var(--green-lt);border-color:rgba(34,197,94,.2)}
 .dt-step.fail{background:var(--red-dim);color:var(--red-lt);border-color:rgba(239,68,68,.2)}
 .dt-step.roll{background:var(--amber-dim);color:var(--amber-lt);border-color:rgba(245,158,11,.2)}
+.del-btn{
+  background:none;border:1px solid transparent;color:var(--text3);
+  border-radius:6px;padding:4px 6px;cursor:pointer;line-height:0;
+  transition:color .15s,border-color .15s,background .15s;
+}
+.del-btn:hover{color:var(--red-lt);border-color:rgba(239,68,68,.35);background:var(--red-dim)}
+.del-btn.confirming{color:var(--red-lt);border-color:rgba(239,68,68,.5);background:var(--red-dim);font-size:10px;font-weight:700;padding:4px 8px;line-height:1}
 .dt-empty{
   padding:56px 32px;text-align:center;
   color:var(--text3);font-size:14px;
@@ -2557,15 +2564,47 @@ function renderOrders(items){
       <td>${statusPill(o.status)}</td>
       <td><div class="dt-steps">${steps||'<span style="color:var(--text3);font-size:11px">—</span>'}</div></td>
       <td class="dt-time">${fmtDate(o.created_at)}</td>
+      <td onclick="event.stopPropagation()">
+        <button class="del-btn" title="Delete order" onclick="deleteOrder('${o.order_id}',this)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+        </button>
+      </td>
     </tr>`;
   }).join('');
   tbl.innerHTML=`<table>
     <thead><tr>
       <th>Order ID</th><th>Customer</th><th>SKU</th>
-      <th>Amount</th><th>Status</th><th>Steps</th><th>Created</th>
+      <th>Amount</th><th>Status</th><th>Steps</th><th>Created</th><th></th>
     </tr></thead>
     <tbody>${rows}</tbody>
   </table>`;
+}
+
+async function deleteOrder(orderId, btn){
+  // First click: show confirm state
+  if(!btn.classList.contains('confirming')){
+    btn.classList.add('confirming');
+    btn.innerHTML='Delete?';
+    setTimeout(()=>{
+      if(btn.classList.contains('confirming')){
+        btn.classList.remove('confirming');
+        btn.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>';
+      }
+    }, 2500);
+    return;
+  }
+  // Second click: confirm
+  btn.disabled=true; btn.textContent='…';
+  try{
+    const r = await fetch(`${API}/api/orders/${orderId}`,{method:'DELETE'});
+    if(!r.ok) throw new Error(`HTTP ${r.status}`);
+    btn.closest('tr').style.transition='opacity .3s';
+    btn.closest('tr').style.opacity='0';
+    setTimeout(()=>loadOrders(), 350);
+  }catch(e){
+    btn.textContent='✕'; btn.style.color='var(--red-lt)';
+    setTimeout(()=>{ btn.disabled=false; btn.classList.remove('confirming'); btn.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>'; btn.style.color=''; }, 2000);
+  }
 }
 
 async function viewOrder(orderId){

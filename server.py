@@ -371,6 +371,22 @@ async def get_order(order_id: str):
     return order
 
 
+@app.delete("/api/orders/{order_id}")
+async def delete_order(order_id: str):
+    if order_id not in store._orders:
+        raise HTTPException(404, "Order not found")
+    order = store._orders.pop(order_id)
+    # Also remove from dead-letters if present
+    store._dead_letters[:] = [d for d in store._dead_letters if d["order_id"] != order_id]
+    # Adjust stats
+    if order.get("status") == "fulfilled":
+        store._stats["fulfilled"] = max(0, store._stats["fulfilled"] - 1)
+    elif order.get("status") == "dead_lettered":
+        store._stats["dead_lettered"] = max(0, store._stats["dead_lettered"] - 1)
+    store._stats["total"] = max(0, store._stats["total"] - 1)
+    return {"status": "deleted", "order_id": order_id}
+
+
 @app.post("/api/orders/{order_id}/resume")
 async def resume_order(order_id: str, body: ResumeRequest):
     if order_id not in _human_decisions:
