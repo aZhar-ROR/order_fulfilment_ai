@@ -2545,8 +2545,8 @@ function renderOrders(items){
   }
   const rows = items.map(o=>{
     const steps = (o.steps||[]).map(s=>{
-      const cls = s.status==='done'?'ok':s.status==='failed'?'fail':'roll';
-      return `<span class="dt-step ${cls}">${STEP_ABBR[s.step]||s.step}</span>`;
+      const cls = s.status==='success'?'ok':s.status==='failed'?'fail':'roll';
+      return `<span class="dt-step ${cls}">${STEP_ABBR[s.tool]||s.tool}</span>`;
     }).join('');
     return `<tr onclick="viewOrder('${o.order_id}')">
       <td><span class="dt-mono">${o.order_id}</span></td>
@@ -2567,10 +2567,74 @@ function renderOrders(items){
   </table>`;
 }
 
-function viewOrder(orderId){
+async function viewOrder(orderId){
+  // Reset order screen to blank state before navigating
   document.getElementById('ord-id').textContent = orderId;
+  document.getElementById('ord-badge').className = 'ord-status-badge proc';
+  document.getElementById('ord-badge').textContent = 'Loading…';
   document.getElementById('hdr-sub').textContent = 'History';
+  document.getElementById('ord-amt').textContent = '—';
+  document.getElementById('ord-cust').textContent = '—';
+  document.getElementById('ord-prod').textContent = '—';
+  document.getElementById('ord-sku').textContent = '—';
+  document.getElementById('ord-pay').textContent = '—';
+  document.getElementById('trace-list').innerHTML = '';
+  document.getElementById('summary-panel').classList.remove('vis');
   go('order');
+
+  try{
+    const r = await fetch(`${API}/api/orders/${orderId}`);
+    if(!r.ok) throw new Error(`HTTP ${r.status}`);
+    const o = await r.json();
+
+    // Header fields
+    const badge = document.getElementById('ord-badge');
+    if(o.status==='fulfilled'){
+      badge.className='ord-status-badge ok'; badge.textContent='Fulfilled';
+    } else if(o.status==='dead_lettered'){
+      badge.className='ord-status-badge fail'; badge.textContent='Dead-Lettered';
+    } else {
+      badge.className='ord-status-badge proc'; badge.textContent='In Progress';
+    }
+    document.getElementById('ord-amt').textContent  = o.amount ? '₹'+Number(o.amount).toLocaleString('en-IN') : '—';
+    document.getElementById('ord-cust').textContent = o.customer_name || '—';
+    document.getElementById('ord-prod').textContent = o.sku || '—';
+    document.getElementById('ord-sku').textContent  = o.sku || '—';
+    document.getElementById('ord-pay').textContent  = o.payment_method || '—';
+
+    // Render step history
+    const list = document.getElementById('trace-list');
+    if(!o.steps || o.steps.length===0){
+      list.innerHTML='<div style="color:var(--text3);font-size:13px;padding:16px 0">No steps recorded for this order</div>';
+    } else {
+      o.steps.forEach(s=>{
+        const meta  = TOOL_META[s.tool] || {icon:'⚙', title: s.tool};
+        const isOk  = s.status==='success';
+        const isFail= s.status==='failed';
+        const isRoll= s.status==='rollback';
+        const badge = isOk?'ok':isFail?'fail':isRoll?'roll':'pending';
+        const icon  = isOk?'✓':isFail?'✕':isRoll?'↺':'◦';
+        const li = document.createElement('li');
+        li.className = 'tool-item';
+        li.innerHTML = `
+          <div class="tool-hd">
+            <div class="tool-status-dot ${badge}" style="width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">${icon}</div>
+            <div style="display:flex;flex-direction:column;gap:2px;flex:1">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="tool-name">${meta.icon||''} ${meta.title}</span>
+                <span class="step-pill ${badge}" style="font-size:10px;padding:2px 8px;border-radius:99px;font-weight:600;text-transform:uppercase">${s.status}</span>
+              </div>
+              ${s.result?`<div class="tool-result" style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:2px">${s.result}</div>`:''}
+            </div>
+          </div>`;
+        list.appendChild(li);
+      });
+    }
+
+    if(o.status!=='in_progress') addFinalBanner(o.status==='fulfilled');
+  }catch(e){
+    addErr('Could not load order history: '+e.message);
+  }
 }
 
 // ── Dead Letters ──────────────────────────────────────
@@ -2609,7 +2673,7 @@ function renderDeadLetters(items){
     return;
   }
   list.innerHTML = items.map(dl=>{
-    const done = dl.steps_completed || (dl.steps||[]).filter(s=>s.status==='done').map(s=>s.step);
+    const done = dl.steps_completed || (dl.steps||[]).filter(s=>s.status==='success').map(s=>s.tool);
     const fail = dl.failing_step;
     const trail = HAPPY_STEP_KEYS.map(k=>{
       const cls = k===fail?'fail':done.includes(k)?'ok':'pending';

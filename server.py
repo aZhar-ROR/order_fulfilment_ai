@@ -381,7 +381,26 @@ async def resume_order(order_id: str, body: ResumeRequest):
 
 @app.get("/api/dead-letters")
 async def get_dead_letters():
-    return {"count": len(store._dead_letters), "items": store._dead_letters}
+    # Merge explicit dead-letter records with any orders whose status was set to
+    # dead_lettered but whose record_dead_letter was never called (e.g. early exits).
+    recorded_ids = {dl["order_id"] for dl in store._dead_letters}
+    extras = []
+    for oid, o in store._orders.items():
+        if o.get("status") == "dead_lettered" and oid not in recorded_ids:
+            steps = o.get("steps", [])
+            failing = next((s["tool"] for s in reversed(steps) if s["status"] == "failed"), "unknown")
+            extras.append({
+                "order_id": oid,
+                "failing_step": failing,
+                "reason": "Order did not complete fulfilment",
+                "timestamp": o.get("created_at"),
+                "sku": o.get("sku", ""),
+                "amount": o.get("amount", 0),
+                "customer_name": o.get("customer_name", ""),
+                "steps": steps,
+            })
+    items = store._dead_letters + extras
+    return {"count": len(items), "items": items}
 
 
 @app.get("/api/stats")
