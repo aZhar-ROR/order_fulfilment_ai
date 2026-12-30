@@ -415,17 +415,23 @@ async def get_stats():
 async def retry_dead_letter(order_id: str):
     """Remove from dead-letters and re-queue the order for processing."""
     dl = next((d for d in store._dead_letters if d["order_id"] == order_id), None)
-    if not dl:
+    # Also accept orders that are dead_lettered in _orders but weren't in _dead_letters
+    order_data = store._orders.get(order_id, {})
+    if not dl and order_data.get("status") != "dead_lettered":
         raise HTTPException(404, "Dead-lettered order not found")
-    store._dead_letters.remove(dl)
+    if dl:
+        store._dead_letters.remove(dl)
+    source = dl or order_data
     # Re-queue with original data
     _pending[order_id] = {
-        "sku": dl.get("sku", ""),
-        "amount": dl.get("amount", 0),
-        "payment_method": "UPI",
-        "customer_name": dl.get("customer_name", ""),
-        "phone": "", "address": "", "city": "", "state": "", "pincode": "",
-        "email": "", "force_fail": False,
+        "sku": source.get("sku", ""),
+        "amount": source.get("amount", 0),
+        "payment_method": source.get("payment_method", "UPI"),
+        "customer_name": source.get("customer_name", ""),
+        "phone": source.get("phone", ""), "address": source.get("address", ""),
+        "city": source.get("city", ""), "state": source.get("state", ""),
+        "pincode": source.get("pincode", ""), "email": source.get("email", ""),
+        "force_fail": False,
     }
     if order_id in store._orders:
         store._orders[order_id]["status"] = "in_progress"

@@ -2162,8 +2162,11 @@ async function placeOrder(){
     return;
   }
   document.getElementById('ord-id').textContent = orderId;
+  openSSEStream(orderId);
+}
 
-  // SSE
+function openSSEStream(orderId){
+  const badge = document.getElementById('ord-badge');
   const es = new EventSource(`${API}/api/orders/${orderId}/stream`);
   es.onmessage = e=>{
     const d = JSON.parse(e.data);
@@ -2176,7 +2179,6 @@ async function placeOrder(){
       callCount++;
       const meta = TOOL_META[d.tool] || {};
       const toolLabel = meta.title || d.tool;
-      // Build a human-readable arg hint
       const args = d.args || {};
       let argHint = '';
       if(args.sku) argHint = ` · ${args.sku}`;
@@ -2198,7 +2200,6 @@ async function placeOrder(){
         updateStepCount(successCount);
         const next = NEXT_TOOL[d.tool];
         if(next){
-          // Immediately mark the next step as "up next" — don't wait for tool_call
           setDot(next, 'next');
           setStepNext(next);
           const nextLabel = (TOOL_META[next]||{}).title || next;
@@ -2712,9 +2713,33 @@ async function retryOrder(orderId, btn){
   try{
     const r = await fetch(`${API}/api/dead-letters/${orderId}/retry`,{method:'POST'});
     if(!r.ok) throw new Error(`HTTP ${r.status}`);
-    btn.innerHTML='✓ Queued';
-    btn.style.cssText='background:var(--green-dim);color:var(--green-lt);border-color:rgba(34,197,94,.3)';
-    setTimeout(()=>loadDeadLetters(), 1200);
+
+    // Reset order screen state
+    for(const k in stepEls) delete stepEls[k];
+    for(const k in refs) delete refs[k];
+    for(const k in stepStartTimes) delete stepStartTimes[k];
+    callCount = 0; successCount = 0; skeletonEl = null; pendingSummary = null;
+    clearInterval(globalTimerInterval); clearInterval(stepTimerInterval);
+    globalTimerInterval = null; stepTimerInterval = null; traceStart = null;
+
+    document.getElementById('ord-id').textContent   = orderId;
+    document.getElementById('ord-badge').className  = 'ord-status-badge proc';
+    document.getElementById('ord-badge').textContent= 'Processing';
+    document.getElementById('hdr-sub').textContent  = 'Retrying';
+    document.getElementById('trace-list').innerHTML = '';
+    document.getElementById('refs-panel').style.display = 'none';
+    document.getElementById('refs-dl').innerHTML    = '';
+    document.getElementById('summary-panel').classList.remove('vis');
+    document.getElementById('summary-text').textContent = '';
+    document.getElementById('trace-elapsed').classList.remove('live');
+    document.getElementById('trace-stepcount').classList.remove('live');
+    updateStepCount(0);
+    setTraceSub('Waiting for agent to start…');
+
+    go('order');
+    initAllSteps();
+    initDots();
+    openSSEStream(orderId);
   }catch(e){
     btn.innerHTML='✕ Failed'; btn.style.color='var(--red-lt)';
     setTimeout(()=>{ btn.disabled=false; btn.innerHTML='Retry'; btn.style.cssText=''; }, 2200);
