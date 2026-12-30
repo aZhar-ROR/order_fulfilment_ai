@@ -25,8 +25,8 @@ _provider = os.getenv("AI_PROVIDER", "ollama").lower()
 
 if _provider == "groq":
     from langchain_groq import ChatGroq
-    _model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
-    llm = ChatGroq(api_key=os.getenv("GROQ_API_KEY"), model=_model, temperature=0)
+    _model = os.getenv("AI_MODEL", os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"))
+    llm = ChatGroq(api_key=os.getenv("GROQ_API_KEY"), model=_model, temperature=0, max_tokens=900)
 else:
     from langchain_ollama import ChatOllama
     _model = os.getenv("OLLAMA_MODEL", "qwen3:1.7b")
